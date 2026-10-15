@@ -7,6 +7,10 @@ import os
 import subprocess
 import sys
 
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
 WINDOW = "--window" in sys.argv
 IS_WIN = sys.platform.startswith("win")
 IS_MAC = sys.platform == "darwin"

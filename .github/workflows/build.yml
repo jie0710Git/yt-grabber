@@ -9,6 +9,11 @@ on:
 permissions:
   contents: write
 
+env:
+  # Windows 預設主控台編碼無法輸出中文檔名，強制使用 UTF-8
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: utf-8
+
 jobs:
   build:
     strategy:
@@ -23,8 +28,8 @@ jobs:
             label: macOS-Intel
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install -r requirements-window.txt pyinstaller
@@ -47,7 +52,7 @@ jobs:
           zip -y "../YT影音下載器-${{ matrix.label }}.zip" "YT影音下載器" README.md
           ditto -c -k --keepParent "YT影音下載器-視窗版.app" "../YT影音下載器-視窗版-${{ matrix.label }}.zip"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: YT影音下載器-${{ matrix.label }}
           path: "*.zip"
@@ -56,7 +61,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with:
           path: out
           merge-multiple: true
