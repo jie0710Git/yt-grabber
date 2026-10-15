@@ -31,9 +31,14 @@
 
 ### 方法 A：可攜執行檔（建議）
 1. 到 GitHub 專案的 **Releases（最新版）** 頁面，下載符合您電腦的 zip 檔並解壓縮：
-   - Windows：`…-Windows.zip`
-   - Mac（M1 以後的 Apple 晶片）：`…-macOS-AppleSilicon.zip`
-   - Mac（Intel 晶片）：`…-macOS-Intel.zip`
+
+   | 您的電腦 | 獨立視窗版 | 瀏覽器版 |
+   |---|---|---|
+   | Windows 10/11 | `YTGrabber-Window-Windows.zip` | `YTGrabber-Browser-Windows.zip` |
+   | Mac（M1 以後的 Apple 晶片） | `YTGrabber-Window-macOS-AppleSilicon.zip` | `YTGrabber-Browser-macOS-AppleSilicon.zip` |
+   | Mac（Intel 晶片） | `YTGrabber-Window-macOS-Intel.zip` | `YTGrabber-Browser-macOS-Intel.zip` |
+
+   不確定 Mac 是哪一種？點左上角  →「關於這台 Mac」，「晶片」寫 Apple M 開頭就是 Apple 晶片。
 2. 放到任何資料夾（包含隨身碟），按兩下執行。
 3. **第一次啟動**時，程式會自動下載三個需要的元件，放在旁邊的 `YTGrabber_data/tools/` 資料夾，約 1–2 分鐘，只需一次：
    - yt-dlp（下載核心）

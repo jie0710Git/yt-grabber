@@ -42,19 +42,19 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Compress-Archive -Path "dist/YT影音下載器.exe","README.md" -DestinationPath "YT影音下載器-${{ matrix.label }}.zip"
-          Compress-Archive -Path "dist/YT影音下載器-視窗版.exe","README.md" -DestinationPath "YT影音下載器-視窗版-${{ matrix.label }}.zip"
+          Compress-Archive -Path "dist/YT影音下載器.exe","README.md" -DestinationPath "YTGrabber-Browser-${{ matrix.label }}.zip"
+          Compress-Archive -Path "dist/YT影音下載器-視窗版.exe","README.md" -DestinationPath "YTGrabber-Window-${{ matrix.label }}.zip"
       - name: 壓縮（macOS，保留執行權限）
         if: runner.os == 'macOS'
         run: |
           cp README.md dist/
           cd dist
-          zip -y "../YT影音下載器-${{ matrix.label }}.zip" "YT影音下載器" README.md
-          ditto -c -k --keepParent "YT影音下載器-視窗版.app" "../YT影音下載器-視窗版-${{ matrix.label }}.zip"
+          zip -y "../YTGrabber-Browser-${{ matrix.label }}.zip" "YT影音下載器" README.md
+          ditto -c -k --keepParent "YT影音下載器-視窗版.app" "../YTGrabber-Window-${{ matrix.label }}.zip"
 
       - uses: actions/upload-artifact@v5
         with:
-          name: YT影音下載器-${{ matrix.label }}
+          name: YTGrabber-${{ matrix.label }}
           path: "*.zip"
 
   release:
@@ -71,4 +71,5 @@ jobs:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
           name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '最新版' }}
           prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
+          # GitHub 下載檔名不支援中文，因此使用英文檔名（zip 內的程式仍是中文名稱）
           files: out/*.zip
