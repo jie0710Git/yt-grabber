@@ -1,0 +1,6 @@
+YTGrabber_data/
+build/
+dist/
+*.spec
+__pycache__/
+screenshots/*_ocr.png

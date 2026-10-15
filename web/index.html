@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YT 影音下載器</title>
+<style>
+:root{
+  --bg:#040914; --bg2:#081226;
+  --card:#0f1d33; --card2:#13253f; --input:#0a1629;
+  --line:#4a6d9c; --line-strong:#6f94c6;
+  --text:#f4f8ff; --text2:#d3e1f5; --hint:#b4c8e6;
+  --cyan:#2ee6ff; --cyan-d:#0fb8d6; --violet:#9b7bff; --green:#3ef2a2; --amber:#ffd166; --red:#ff6b7f;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font:15.5px/1.55 "Noto Sans TC","Microsoft JhengHei","PingFang TC","Heiti TC",system-ui,sans-serif;
+  min-height:100vh; overflow-x:hidden;
+}
+/* 科技感背景：網格 + 光暈 + 掃描線 */
+body::before{content:"";position:fixed;inset:0;z-index:-2;
+  background:
+    radial-gradient(900px 500px at 10% -10%, rgba(46,230,255,.18), transparent 60%),
+    radial-gradient(800px 600px at 110% 10%, rgba(155,123,255,.20), transparent 60%),
+    radial-gradient(700px 500px at 50% 120%, rgba(46,230,255,.10), transparent 60%),
+    linear-gradient(180deg,var(--bg),var(--bg2));}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:linear-gradient(rgba(110,170,255,.07) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(110,170,255,.07) 1px,transparent 1px);
+  background-size:42px 42px;
+  mask-image:radial-gradient(ellipse at 50% 30%,#000 30%,transparent 85%);}
+a{color:var(--cyan)}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+
+/* Header */
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.logo{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--cyan),var(--violet));box-shadow:0 0 24px rgba(46,230,255,.45)}
+.logo svg{width:26px;height:26px}
+h1{margin:0;font-size:24px;letter-spacing:1px;
+  background:linear-gradient(90deg,#fff,#bff6ff 50%,#d9ccff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--hint);font-size:13.5px}
+.spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;
+  border:1px solid var(--line);background:rgba(15,29,51,.85);font-size:13.5px;color:var(--text2)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--amber);box-shadow:0 0 8px currentColor}
+.dot.ok{background:var(--green)} .dot.err{background:var(--red)}
+
+/* Buttons */
+button{font:inherit;cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:10px 18px;border-radius:11px;border:1.5px solid var(--line-strong);
+  background:var(--card2);color:var(--text);font-weight:600;font-size:15px;
+  transition:.15s;white-space:nowrap}
+.btn:hover{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(46,230,255,.15);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.btn.primary{background:linear-gradient(135deg,#19c9ea,#7a5cff);border-color:transparent;color:#fff;
+  box-shadow:0 4px 20px rgba(46,200,255,.35)}
+.btn.primary:hover{filter:brightness(1.12)}
+.btn.big{padding:13px 26px;font-size:16.5px}
+.btn.sm{padding:6px 12px;font-size:13.5px;border-radius:9px}
+.btn.ghost{background:transparent}
+.btn.danger{border-color:#c4566a;color:#ffd0d7}
+.icon-btn{border:1.5px solid var(--line);background:var(--card2);color:var(--text);border-radius:10px;
+  width:38px;height:38px;display:grid;place-items:center}
+.icon-btn:hover{border-color:var(--cyan)}
+
+/* Cards */
+.card{background:linear-gradient(180deg,rgba(19,37,63,.96),rgba(14,27,48,.96));
+  border:1.5px solid var(--line);border-radius:var(--radius);padding:18px;
+  box-shadow:0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05)}
+.card h2{margin:0 0 12px;font-size:17px;display:flex;align-items:center;gap:8px}
+.hint{color:var(--hint);font-size:14px}
+.label{color:var(--text2);font-size:14px;font-weight:600;margin-bottom:6px;display:block}
+
+/* Inputs */
+input[type=text],input[type=password],textarea,select{
+  width:100%;font:inherit;color:var(--text);background:var(--input);
+  border:1.5px solid var(--line);border-radius:11px;padding:10px 13px;outline:none;transition:.15s}
+input::placeholder,textarea::placeholder{color:#93abcf}
+input:focus,textarea:focus,select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(46,230,255,.2)}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--cyan) 50%),linear-gradient(135deg,var(--cyan) 50%,transparent 50%);
+  background-position:calc(100% - 18px) 55%,calc(100% - 13px) 55%;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px}
+textarea{min-height:170px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:14.5px}
+
+/* Options bar */
+.opts{display:grid;grid-template-columns:auto auto auto 1fr;gap:16px;align-items:end;margin-bottom:16px}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:var(--input)}
+.seg button{border:0;background:transparent;color:var(--text2);padding:9px 16px;font-weight:700;font-size:14.5px}
+.seg button.on{background:linear-gradient(135deg,#17c3e6,#6f55f5);color:#fff}
+.seg button+button{border-left:1.5px solid var(--line)}
+.path{display:flex;gap:8px}
+.path input{font-size:14px}
+
+/* Tabs */
+.tabs{display:flex;gap:8px;margin-bottom:-1.5px;position:relative;z-index:1;flex-wrap:wrap}
+.tab{padding:12px 20px;border:1.5px solid var(--line);border-bottom:none;border-radius:13px 13px 0 0;
+  background:rgba(10,22,41,.9);color:var(--text2);font-weight:700;font-size:15.5px;display:flex;gap:8px;align-items:center}
+.tab.on{background:linear-gradient(180deg,#1a3050,#13253f);color:#fff;border-color:var(--line-strong);
+  box-shadow:0 -3px 0 var(--cyan) inset}
+.panel{border-top-left-radius:0}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.mt{margin-top:14px}
+
+/* Results */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.vcard{background:var(--card);border:1.5px solid var(--line);border-radius:13px;overflow:hidden;
+  display:flex;flex-direction:column;transition:.15s;position:relative}
+.vcard.sel{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(46,230,255,.25)}
+.thumb{position:relative;aspect-ratio:16/9;background:#000;cursor:pointer;display:block;border:0;padding:0;width:100%}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb .play{position:absolute;inset:0;display:grid;place-items:center;opacity:0;transition:.15s;background:rgba(0,0,0,.35)}
+.thumb:hover .play,.thumb:focus .play{opacity:1}
+.play span{width:54px;height:54px;border-radius:50%;background:rgba(46,230,255,.9);display:grid;place-items:center}
+.dur{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.85);color:#fff;font-size:12.5px;padding:2px 6px;border-radius:6px;font-weight:700}
+.vbody{padding:11px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.vtitle{font-weight:700;font-size:14.5px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vmeta{color:var(--hint);font-size:13px}
+.vact{display:flex;gap:8px;margin-top:auto;padding-top:6px}
+.check{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:14px;color:var(--text2);
+  border:1.5px solid var(--line);border-radius:9px;padding:6px 10px;flex:1;justify-content:center;background:var(--input)}
+.check input{accent-color:var(--cyan);width:17px;height:17px}
+.vcard.sel .check{border-color:var(--cyan);color:#fff}
+.pager{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:16px}
+
+/* Selection tray */
+.tray{position:sticky;bottom:12px;z-index:5;margin-top:16px;display:none;align-items:center;gap:12px;flex-wrap:wrap;
+  background:rgba(8,20,38,.96);border:1.5px solid var(--cyan);border-radius:14px;padding:12px 16px;box-shadow:0 0 30px rgba(46,230,255,.25)}
+.tray.show{display:flex}
+.tray b{color:var(--cyan)}
+
+/* OCR */
+.drop{border:2px dashed var(--line-strong);border-radius:14px;padding:26px;text-align:center;background:rgba(10,22,41,.7);transition:.15s}
+.drop.over{border-color:var(--cyan);background:rgba(46,230,255,.08)}
+.drop img{max-width:100%;max-height:300px;border-radius:10px;margin-top:12px;border:1px solid var(--line)}
+.ocr-list{display:flex;flex-direction:column;gap:10px}
+.ocr-item{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center}
+.ocr-item .n{color:var(--cyan);font-weight:800;text-align:center}
+.conf{font-size:12px;padding:2px 7px;border-radius:7px;border:1px solid var(--line);color:var(--hint)}
+.conf.low{border-color:var(--amber);color:var(--amber)}
+.match{display:grid;grid-template-columns:150px 1fr;gap:14px;background:var(--card);border:1.5px solid var(--line);border-radius:13px;padding:12px}
+.match.off{opacity:.55}
+.match .thumb{border-radius:9px;overflow:hidden}
+.alt{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.alt label{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--text2);cursor:pointer;padding:5px 8px;border-radius:8px;border:1px solid transparent}
+.alt label:hover{border-color:var(--line)}
+.alt input{accent-color:var(--cyan)}
+.alt .p{margin-left:auto;font-size:12px;color:var(--cyan);border:1px solid var(--line);border-radius:6px;padding:1px 7px;background:transparent}
+
+/* Queue */
+.qhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.qitem{display:grid;grid-template-columns:96px 1fr auto;gap:12px;align-items:center;padding:10px;border:1.5px solid var(--line);border-radius:12px;background:var(--card)}
+.qitem img{width:96px;height:54px;object-fit:cover;border-radius:7px;background:#000}
+.qtitle{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:8px;border-radius:99px;background:#0a1629;border:1px solid var(--line);overflow:hidden;margin:6px 0 4px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--violet));transition:width .4s;box-shadow:0 0 10px var(--cyan)}
+.qitem.done .bar i{background:var(--green);box-shadow:0 0 10px var(--green)}
+.qitem.error .bar i{background:var(--red)}
+.qitem.processing .bar i{animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.5}}
+.qmeta{font-size:13px;color:var(--hint);display:flex;gap:12px;flex-wrap:wrap}
+.qmeta .st{font-weight:700}
+.st.done{color:var(--green)} .st.error{color:var(--red)} .st.downloading,.st.processing{color:var(--cyan)} .st.queued{color:var(--amber)}
+.qlist{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.empty{color:var(--hint);text-align:center;padding:22px;border:1.5px dashed var(--line);border-radius:12px}
+.tag{font-size:12px;font-weight:800;padding:1px 7px;border-radius:6px;background:#1d3558;border:1px solid var(--line-strong);color:#dff6ff}
+
+/* Modal */
+.modal{position:fixed;inset:0;background:rgba(2,6,14,.82);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal.show{display:flex}
+.modal .box{width:min(960px,100%);max-height:calc(100vh - 32px);overflow:auto}
+.ratio{aspect-ratio:16/9;width:100%;background:#000;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.ratio iframe{width:100%;height:100%;border:0}
+.mhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.mhead h3{margin:0;font-size:17px;flex:1}
+.set-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.switch{display:flex;align-items:center;gap:10px;cursor:pointer;color:var(--text2);font-weight:600}
+.switch input{width:19px;height:19px;accent-color:var(--cyan)}
+
+/* Banner / toast */
+.banner{display:none;margin-bottom:14px;border-color:var(--amber)}
+.banner.show{display:block}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.toolbox{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--input);font-size:13.5px}
+.toasts{position:fixed;right:16px;bottom:16px;z-index:60;display:flex;flex-direction:column;gap:8px;max-width:min(380px,calc(100vw - 32px))}
+.toast{background:#0d1f38;border:1.5px solid var(--cyan);color:#fff;border-radius:12px;padding:11px 14px;box-shadow:0 8px 24px rgba(0,0,0,.5);font-size:14.5px;animation:in .25s}
+.toast.err{border-color:var(--red)} .toast.ok{border-color:var(--green)}
+@keyframes in{from{transform:translateY(10px);opacity:0}}
+.spin{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.hidden{display:none!important}
+footer{margin-top:22px;color:var(--hint);font-size:13px;text-align:center}
+
+@media (max-width:860px){
+  .opts{grid-template-columns:1fr 1fr}
+  .opts .dl{grid-column:1/-1}
+  .set-grid{grid-template-columns:1fr}
+  .tools{grid-template-columns:1fr}
+  .match{grid-template-columns:1fr}
+  .qitem{grid-template-columns:72px 1fr}
+  .qitem img{width:72px;height:41px}
+  .qitem .qbtns{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 3v10.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6V3h2zM4 19h16v2H4z"/></svg></div>
+    <div>
+      <h1>YT 影音下載器</h1>
+      <div class="sub">貼網址・拍照辨識・關鍵字搜尋　｜　MP3 / MP4 / MKV　｜　同時下載 1–10 首</div>
+    </div>
+    <div class="spacer"></div>
+    <span class="chip" id="toolChip"><span class="dot" id="toolDot"></span><span id="toolText">檢查元件中…</span></span>
+    <button class="btn sm" id="btnSettings" title="設定">⚙ 設定</button>
+    <button class="btn sm danger" id="btnQuit" title="結束程式">⏻ 結束程式</button>
+  </header>
+
+  <div class="card banner" id="toolBanner">
+    <h2>🛠 正在為您安裝缺少的元件（只需一次）</h2>
+    <div class="hint">第一次使用會自動下載下載核心、轉檔工具與解碼器，存放在程式旁的資料夾，不會安裝到系統。</div>
+    <div class="tools" id="toolList"></div>
+    <div class="row mt"><button class="btn sm" id="btnRetryTools">重新安裝</button></div>
+  </div>
+
+  <!-- 輸出設定 -->
+  <div class="card opts">
+    <div>
+      <span class="label">輸出格式</span>
+      <div class="seg" id="segFormat">
+        <button data-v="mp3">🎵 MP3 音樂</button>
+        <button data-v="mp4">🎬 MP4 影片</button>
+        <button data-v="mkv">🎞 MKV 影片</button>
+      </div>
+    </div>
+    <div>
+      <span class="label" id="qualityLabel">音質</span>
+      <select id="selAudio">
+        <option value="320">320 kbps（最佳）</option>
+        <option value="256">256 kbps</option>
+        <option value="192">192 kbps</option>
+        <option value="128">128 kbps（省空間）</option>
+      </select>
+      <select id="selVideo" class="hidden">
+        <option value="best">最高畫質</option>
+        <option value="2160">4K 2160p</option>
+        <option value="1440">2K 1440p</option>
+        <option value="1080">Full HD 1080p</option>
+        <option value="720">HD 720p</option>
+        <option value="480">480p</option>
+        <option value="360">360p（省空間）</option>
+      </select>
+    </div>
+    <div>
+      <span class="label">同時下載數</span>
+      <select id="selConc"></select>
+    </div>
+    <div class="dl">
+      <span class="label">下載位置</span>
+      <div class="path">
+        <input type="text" id="dlDir" spellcheck="false" title="可直接修改路徑後按 Enter">
+        <button class="btn sm" id="btnPick">📁 選擇</button>
+        <button class="btn sm" id="btnOpenDir">開啟</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 分頁 -->
+  <div class="tabs" role="tablist">
+    <button class="tab on" data-tab="url">🔗 貼上網址</button>
+    <button class="tab" data-tab="ocr">📷 拍照辨識</button>
+    <button class="tab" data-tab="search">🔍 關鍵字搜尋</button>
+  </div>
+
+  <!-- 網址 -->
+  <section class="card panel" id="tab-url">
+    <h2>貼上 YouTube 網址</h2>
+    <p class="hint" style="margin-top:-6px">每行一個網址，一次最多 10 個。支援 youtube.com、youtu.be、Shorts、YouTube Music。</p>
+    <textarea id="urlBox" placeholder="https://www.youtube.com/watch?v=xxxxxxxxxxx&#10;https://youtu.be/xxxxxxxxxxx"></textarea>
+    <div class="row mt">
+      <button class="btn primary big" id="btnUrlDl">⬇ 開始下載</button>
+      <button class="btn" id="btnPaste">📋 從剪貼簿貼上</button>
+      <span class="hint" id="urlCount">0 / 10 個網址</span>
+      <label class="switch" title="網址含 list= 時，下載清單中的全部影片（最多 300 部，依同時下載數排隊）"><input type="checkbox" id="optPlaylist"> 播放清單網址：下載整個清單</label>
+    </div>
+  </section>
+
+  <!-- OCR -->
+  <section class="card panel hidden" id="tab-ocr">
+    <h2>拍照 / 上傳圖片辨識歌名</h2>
+    <div class="drop" id="drop">
+      <div style="font-size:17px;font-weight:700">把照片拖曳到這裡，或按 <span style="color:var(--cyan)">Ctrl/⌘ + V</span> 貼上截圖</div>
+      <div class="hint">支援手寫歌單、印刷歌單、螢幕截圖；可一次辨識多首歌</div>
+      <div class="row mt" style="justify-content:center">
+        <label class="btn primary">📷 拍照 / 選擇圖片<input type="file" id="fileImg" accept="image/*" capture="environment" hidden></label>
+      </div>
+      <img id="imgPrev" class="hidden" alt="預覽">
+    </div>
+    <div class="row mt">
+      <span class="label" style="margin:0">辨識引擎</span>
+      <select id="selEngine" style="width:auto;max-width:100%">
+        <option value="gemini">AI 辨識（Google Gemini，免費額度，支援手寫）</option>
+        <option value="claude">AI 精準辨識（Claude，付費，手寫字效果最佳）</option>
+        <option value="local">離線辨識（印刷字，免金鑰）</option>
+      </select>
+      <button class="btn primary" id="btnOcr" disabled>✨ 開始辨識</button>
+      <button class="btn" id="btnManual" title="不拍照，直接輸入多首歌名">✍ 手動輸入歌名</button>
+      <span class="hint" id="ocrStatus"></span>
+    </div>
+
+    <div id="ocrResult" class="hidden mt">
+      <h2>① 確認辨識結果 <span class="hint" style="font-weight:400">（可直接修改文字、刪除或新增）</span></h2>
+      <div class="ocr-list" id="ocrList"></div>
+      <div class="row mt">
+        <button class="btn sm" id="btnOcrAdd">＋ 新增一首</button>
+        <button class="btn primary" id="btnOcrSearch">🔍 搜尋這些歌曲</button>
+        <details class="hint" style="flex:1"><summary style="cursor:pointer">查看原始辨識文字</summary><pre id="ocrRaw" style="white-space:pre-wrap;color:var(--text2)"></pre></details>
+      </div>
+    </div>
+
+    <div id="ocrMatches" class="hidden mt">
+      <h2>② 確認要下載的影片 <span class="hint" style="font-weight:400">（點縮圖可先觀看；可改選其他搜尋結果）</span></h2>
+      <div class="ocr-list" id="matchList"></div>
+      <div class="row mt">
+        <button class="btn primary big" id="btnOcrDl">⬇ 確認無誤，下載全部</button>
+        <span class="hint" id="matchCount"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 搜尋 -->
+  <section class="card panel hidden" id="tab-search">
+    <h2>關鍵字搜尋</h2>
+    <form class="row" id="searchForm">
+      <input type="text" id="q" placeholder="輸入歌名、歌手或影片關鍵字，例如：周杰倫 晴天" style="flex:1;min-width:220px">
+      <button class="btn primary" type="submit">🔍 搜尋</button>
+    </form>
+    <p class="hint">每頁顯示 10 筆；點縮圖可先觀看影片，勾選後按下方「下載所選」。</p>
+    <div id="results" class="grid"></div>
+    <div class="pager hidden" id="pager">
+      <button class="btn sm" id="pgPrev">◀ 上一頁</button>
+      <span id="pgInfo" class="chip"></span>
+      <button class="btn sm" id="pgNext">下一頁 ▶</button>
+    </div>
+    <div class="tray" id="tray">
+      <span>已選 <b id="selN">0</b> / 10 首</span>
+      <span class="hint" id="selNames" style="flex:1;min-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span>
+      <button class="btn sm ghost" id="btnSelClear">清除</button>
+      <button class="btn primary" id="btnSelDl">⬇ 下載所選</button>
+    </div>
+  </section>
+
+  <!-- 佇列 -->
+  <section class="card mt" id="queue">
+    <div class="qhead">
+      <h2 style="margin:0">📥 下載清單</h2>
+      <span class="hint" id="qSummary"></span>
+      <div class="spacer"></div>
+      <button class="btn sm" id="btnClear">清除已完成</button>
+      <button class="btn sm" id="btnOpenDir2">📂 開啟下載資料夾</button>
+    </div>
+    <div class="qlist" id="qlist"><div class="empty">目前沒有下載工作</div></div>
+  </section>
+
+  <footer>僅供下載您擁有權利或已獲授權的內容，請遵守著作權法與 YouTube 服務條款。　<span id="ver"></span></footer>
+</div>
+
+<!-- 影片預覽 -->
+<div class="modal" id="mPreview">
+  <div class="card box">
+    <div class="mhead"><h3 id="pvTitle"></h3>
+      <a class="btn sm" id="pvOpen" target="_blank" rel="noopener">在 YouTube 開啟 ↗</a>
+      <button class="icon-btn" data-close aria-label="關閉">✕</button></div>
+    <div class="ratio"><iframe id="pvFrame" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+  </div>
+</div>
+
+<!-- 設定 -->
+<div class="modal" id="mSettings">
+  <div class="card box" style="width:min(720px,100%)">
+    <div class="mhead"><h3>⚙ 設定</h3><button class="icon-btn" data-close aria-label="關閉">✕</button></div>
+    <div class="set-grid">
+      <div style="grid-column:1/-1">
+        <span class="label">Google Gemini API 金鑰（免費，照片辨識用，支援手寫字）</span>
+        <div class="path"><input type="password" id="gemKey" placeholder="AIza…（留空則保持不變）" autocomplete="off">
+          <button class="btn sm" id="btnSaveGem">儲存</button><button class="btn sm ghost" id="btnDelGem">移除</button></div>
+        <div class="hint" id="gemHint" style="margin-top:6px"></div>
+        <div class="hint">免費申請：用 Google 帳號登入 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> →「Create API key」→ 複製貼上。免費版每分鐘、每天的次數有限，上傳的照片可能被 Google 用來改進服務。</div>
+      </div>
+      <div style="grid-column:1/-1">
+        <span class="label">Claude API 金鑰（付費，選用，手寫字效果最佳）</span>
+        <div class="path"><input type="password" id="apiKey" placeholder="sk-ant-…（留空則保持不變）" autocomplete="off">
+          <button class="btn sm" id="btnSaveKey">儲存</button><button class="btn sm ghost" id="btnDelKey">移除</button></div>
+        <div class="hint" id="keyHint" style="margin-top:6px"></div>
+        <div class="hint">到 <a href="https://console.anthropic.com/" target="_blank" rel="noopener">console.anthropic.com</a> 申請；金鑰只存在本機設定檔。</div>
+      </div>
+      <label class="switch"><input type="checkbox" id="optNotify"> 下載完成顯示系統通知</label>
+      <label class="switch"><input type="checkbox" id="optSound"> 下載完成播放提示音</label>
+      <label class="switch"><input type="checkbox" id="optThumb"> 嵌入封面圖片與歌曲資訊</label>
+      <div><span class="label">檔案命名方式</span>
+        <select id="selName"><option value="artist_title">歌手 - 歌名（有歌曲資訊時；否則用原標題）</option>
+          <option value="title">YouTube 原始標題</option></select></div>
+      <div><button class="btn sm" id="btnTestSound">🔔 測試音效與通知</button></div>
+      <div style="grid-column:1/-1" class="row">
+        <button class="btn sm" id="btnUpdate">⟳ 更新下載核心（YouTube 改版下載失敗時使用）</button>
+        <span class="hint" id="updMsg"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S = {};            // settings
+let tools = {};
+const MAX = 10;
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)};
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(() => ({error:'伺服器沒有回應'}));
+  if (!r.ok || j.error) throw new Error(j.error || ('錯誤 ' + r.status));
+  return j;
+}
+function toast(msg, type='') {
+  const d = document.createElement('div'); d.className = 'toast ' + type; d.textContent = msg;
+  $('#toasts').appendChild(d); setTimeout(() => d.remove(), type === 'err' ? 7000 : 4000);
+}
+function fmtDur(s) { if (!s && s !== 0) return ''; s = Math.round(s); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+  return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0'); }
+function fmtViews(v) { if (!v) return ''; if (v >= 1e8) return (v/1e8).toFixed(1)+' 億次觀看'; if (v >= 1e4) return (v/1e4).toFixed(1)+' 萬次觀看'; return v + ' 次觀看'; }
+
+/* ---------- 音效 + 通知 ---------- */
+let actx;
+function chime() {
+  if (!S.sound) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = actx.currentTime;
+    [[880,0],[1174.7,.12],[1568,.24]].forEach(([f,d]) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0, t+d); g.gain.linearRampToValueAtTime(.22, t+d+.02); g.gain.exponentialRampToValueAtTime(.001, t+d+.5);
+      o.start(t+d); o.stop(t+d+.55);
+    });
+  } catch(e) {}
+}
+function askNotify() { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); }
+function browserNotify(title, body) {
+  if (!S.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
+  try { new Notification(title, {body}); } catch(e) {}
+}
+
+/* ---------- 設定列 ---------- */
+for (let i = 1; i <= MAX; i++) $('#selConc').insertAdjacentHTML('beforeend', `<option value="${i}">${i} 首${i===3?'（建議）':''}</option>`);
+function applySettings(s) {
+  S = s;
+  $$('#segFormat button').forEach(b => b.classList.toggle('on', b.dataset.v === s.format));
+  const video = s.format !== 'mp3';
+  $('#selAudio').classList.toggle('hidden', video); $('#selVideo').classList.toggle('hidden', !video);
+  $('#qualityLabel').textContent = video ? '畫質' : '音質';
+  $('#selAudio').value = s.audio_quality; $('#selVideo').value = s.video_quality; $('#selConc').value = s.concurrency;
+  if (document.activeElement !== $('#dlDir')) $('#dlDir').value = s.download_dir;
+  $('#optNotify').checked = s.notify; $('#optSound').checked = s.sound; $('#optThumb').checked = s.embed_thumbnail; $('#selName').value = s.filename_style;
+  $('#keyHint').textContent = s.has_api_key ? '✅ 已設定金鑰 ' + (s.api_key_hint || '') : '尚未設定（選用）';
+  $('#gemHint').textContent = s.has_gemini_key ? '✅ 已設定金鑰 ' + (s.gemini_key_hint || '') : '⚠ 尚未設定：沒有任何 AI 金鑰時，照片辨識會使用離線模式（手寫字準確度較低）';
+  if (!engineTouched) $('#selEngine').value = s.has_gemini_key ? 'gemini' : s.has_api_key ? 'claude' : 'local';
+}
+let engineTouched = false;
+async function saveSet(p) { try { applySettings(await api('/api/settings', p)); } catch(e) { toast(e.message, 'err'); } }
+$('#segFormat').onclick = e => { const b = e.target.closest('button'); if (b) saveSet({format:b.dataset.v}); };
+$('#selAudio').onchange = e => saveSet({audio_quality:e.target.value});
+$('#selVideo').onchange = e => saveSet({video_quality:e.target.value});
+$('#selConc').onchange = e => saveSet({concurrency:+e.target.value});
+$('#dlDir').onkeydown = e => { if (e.key === 'Enter') { saveSet({download_dir:e.target.value.trim()}); e.target.blur(); toast('已更新下載位置', 'ok'); } };
+$('#dlDir').onchange = e => saveSet({download_dir:e.target.value.trim()});
+$('#btnPick').onclick = async () => {
+  try { const r = await api('/api/pick-folder', {}); if (r.path) { applySettings(r.settings); toast('下載位置：' + r.path, 'ok'); }
+        else toast('未選擇資料夾；也可以直接在欄位輸入路徑後按 Enter'); } catch(e) { toast(e.message, 'err'); }
+};
+$('#btnOpenDir').onclick = $('#btnOpenDir2').onclick = () => api('/api/open', {}).catch(e => toast(e.message, 'err'));
+$('#optNotify').onchange = e => { if (e.target.checked) askNotify(); saveSet({notify:e.target.checked}); };
+$('#optSound').onchange = e => saveSet({sound:e.target.checked});
+$('#optThumb').onchange = e => saveSet({embed_thumbnail:e.target.checked});
+$('#selName').onchange = e => saveSet({filename_style:e.target.value});
+$('#btnSaveKey').onclick = async () => { const k = $('#apiKey').value.trim(); if (!k) return toast('請先輸入金鑰');
+  await saveSet({api_key:k}); $('#apiKey').value = ''; engineTouched = false; applySettings(S); toast('金鑰已儲存', 'ok'); };
+$('#btnDelKey').onclick = async () => { await saveSet({api_key:''}); toast('金鑰已移除'); };
+$('#btnSaveGem').onclick = async () => { const k = $('#gemKey').value.trim(); if (!k) return toast('請先輸入金鑰');
+  await saveSet({gemini_key:k}); $('#gemKey').value = ''; engineTouched = false; applySettings(S); toast('Gemini 金鑰已儲存', 'ok'); };
+$('#btnDelGem').onclick = async () => { await saveSet({gemini_key:''}); toast('Gemini 金鑰已移除'); };
+$('#btnTestSound').onclick = () => { askNotify(); const s0 = S.sound; S.sound = true; chime(); S.sound = s0; browserNotify('YT 影音下載器', '這是測試通知 🎉'); };
+$('#btnUpdate').onclick = async () => { $('#updMsg').innerHTML = '<span class="spin"></span> 更新中…';
+  try { const r = await api('/api/tools/update', {}); $('#updMsg').textContent = r.message || '完成'; } catch(e) { $('#updMsg').textContent = e.message; } };
+$('#btnSettings').onclick = () => $('#mSettings').classList.add('show');
+$('#btnQuit').onclick = async () => { if (!confirm('確定要結束程式？進行中的下載會被中止。')) return;
+  await api('/api/quit', {}).catch(()=>{}); document.body.innerHTML = '<div class="wrap"><div class="card" style="margin-top:80px;text-align:center"><h2 style="justify-content:center">程式已結束，可以關閉此分頁。</h2></div></div>'; };
+$('#btnRetryTools').onclick = () => api('/api/tools/install', {}).catch(e => toast(e.message, 'err'));
+
+/* ---------- 分頁 ---------- */
+$$('.tab').forEach(t => t.onclick = () => {
+  $$('.tab').forEach(x => x.classList.toggle('on', x === t));
+  ['url','ocr','search'].forEach(n => $('#tab-' + n).classList.toggle('hidden', n !== t.dataset.tab));
+  if (t.dataset.tab === 'search') $('#q').focus();
+});
+
+/* ---------- 下載 ---------- */
+async function startDownload(items) {
+  if (!items.length) return toast('請先選擇要下載的項目');
+  if (items.length > MAX) return toast('每次最多 10 首', 'err');
+  askNotify();
+  try { await api('/api/download', {items}); toast(`已加入 ${items.length} 個下載工作`, 'ok');
+        $('#queue').scrollIntoView({behavior:'smooth', block:'start'}); return true; }
+  catch(e) { toast(e.message, 'err'); return false; }
+}
+
+/* ---------- 網址 ---------- */
+const YT = /^https?:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\/\S+/i;
+function parseUrls() { return $('#urlBox').value.split(/[\s,]+/).map(s => s.trim()).filter(Boolean); }
+$('#urlBox').oninput = () => { const u = parseUrls(), ok = u.filter(x => YT.test(x)).length;
+  $('#urlCount').textContent = `${ok} / 10 個網址` + (u.length > ok ? `（${u.length-ok} 個格式不正確）` : '');
+  $('#urlCount').style.color = (ok > MAX || u.length > ok) ? 'var(--amber)' : ''; };
+$('#btnPaste').onclick = async () => { try { const t = await navigator.clipboard.readText(); $('#urlBox').value += ($('#urlBox').value ? '\n' : '') + t; $('#urlBox').oninput(); } catch(e) { toast('瀏覽器不允許讀取剪貼簿，請用 Ctrl/⌘+V 貼上'); } };
+$('#btnUrlDl').onclick = async () => {
+  const u = parseUrls(), bad = u.filter(x => !YT.test(x));
+  if (!u.length) return toast('請先貼上 YouTube 網址');
+  if (bad.length) return toast('格式不正確：' + bad[0], 'err');
+  const lists = $('#optPlaylist').checked ? u.filter(x => /[?&]list=/.test(x)) : [];
+  if (lists.length) {
+    if (u.length > 1) return toast('下載整個播放清單時，請一次只貼一個清單網址', 'err');
+    const b = $('#btnUrlDl'); b.disabled = true; b.innerHTML = '<span class="spin"></span> 讀取清單中…';
+    try {
+      const info = await api('/api/playlist', {url:u[0]});
+      if (confirm(`播放清單「${info.title}」共 ${info.count} 部影片，確定全部下載？\n（會依「同時下載數」自動排隊）`)) {
+        askNotify(); await api('/api/playlist', {url:u[0], confirm:true});
+        toast(`已加入 ${info.count} 個下載工作`, 'ok'); $('#urlBox').value = ''; $('#urlBox').oninput();
+        $('#queue').scrollIntoView({behavior:'smooth', block:'start'});
+      }
+    } catch(e) { toast(e.message, 'err'); }
+    b.disabled = false; b.innerHTML = '⬇ 開始下載'; return;
+  }
+  if (u.length > MAX) return toast('一次最多 10 個網址', 'err');
+  if (await startDownload(u.map(url => ({url})))) { $('#urlBox').value = ''; $('#urlBox').oninput(); }
+};
+
+/* ---------- 預覽 ---------- */
+function preview(id, title) {
+  $('#pvTitle').textContent = title || '';
+  $('#pvOpen').href = 'https://www.youtube.com/watch?v=' + id;
+  $('#pvFrame').src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`;
+  $('#mPreview').classList.add('show');
+}
+function closeModals() { $$('.modal').forEach(m => m.classList.remove('show')); $('#pvFrame').src = 'about:blank'; }
+$$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) closeModals(); }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(); });
+
+function thumbHtml(it) {
+  return `<button class="thumb" data-pv="${esc(it.id)}" data-title="${esc(it.title)}" title="點擊觀看影片">
+    <img loading="lazy" src="${esc(it.thumb)}" alt="">
+    <div class="play"><span><svg width="22" height="22" viewBox="0 0 24 24" fill="#04121f"><path d="M8 5v14l11-7z"/></svg></span></div>
+    ${it.duration ? `<span class="dur">${fmtDur(it.duration)}</span>` : ''}</button>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-pv]'); if (b) { e.preventDefault(); preview(b.dataset.pv, b.dataset.title); } });
+
+/* ---------- 搜尋 ---------- */
+let sq = '', spage = 1, selected = new Map();
+async function doSearch(page) {
+  if (!sq) return;
+  spage = page;
+  $('#results').innerHTML = `<div class="empty" style="grid-column:1/-1"><span class="spin"></span>　搜尋「${esc(sq)}」第 ${page} 頁中…</div>`;
+  $('#pager').classList.add('hidden');
+  try {
+    const r = await api(`/api/search?q=${encodeURIComponent(sq)}&page=${page}`);
+    if (!r.items.length) { $('#results').innerHTML = '<div class="empty" style="grid-column:1/-1">找不到結果，換個關鍵字試試</div>'; return; }
+    $('#results').innerHTML = r.items.map((it, i) => `
+      <div class="vcard ${selected.has(it.id)?'sel':''}" data-id="${esc(it.id)}">
+        ${thumbHtml(it)}
+        <div class="vbody">
+          <div class="vtitle" title="${esc(it.title)}">${(page-1)*10+i+1}. ${esc(it.title)}</div>
+          <div class="vmeta">${esc(it.channel)}${it.views ? '・' + fmtViews(it.views) : ''}</div>
+          <div class="vact"><label class="check"><input type="checkbox" ${selected.has(it.id)?'checked':''}> 選取下載</label></div>
+        </div></div>`).join('');
+    r.items.forEach(it => { $(`.vcard[data-id="${CSS.escape(it.id)}"] input`).onchange = e => toggleSel(it, e.target); });
+    $('#pager').classList.remove('hidden');
+    $('#pgPrev').disabled = page <= 1; $('#pgNext').disabled = !r.has_next;
+    $('#pgInfo').textContent = `第 ${page} 頁`;
+  } catch(e) { $('#results').innerHTML = `<div class="empty" style="grid-column:1/-1;color:var(--red)">搜尋失敗：${esc(e.message)}</div>`; }
+}
+function toggleSel(it, cb) {
+  if (cb.checked) { if (selected.size >= MAX) { cb.checked = false; return toast('一次最多選 10 首'); } selected.set(it.id, it); }
+  else selected.delete(it.id);
+  cb.closest('.vcard').classList.toggle('sel', cb.checked); updTray();
+}
+function updTray() {
+  $('#selN').textContent = selected.size; $('#tray').classList.toggle('show', selected.size > 0);
+  $('#selNames').textContent = [...selected.values()].map(x => x.title).join('、');
+}
+$('#searchForm').onsubmit = e => { e.preventDefault(); sq = $('#q').value.trim(); if (!sq) return toast('請輸入關鍵字'); doSearch(1); };
+$('#pgPrev').onclick = () => { doSearch(spage - 1); $('#tab-search').scrollIntoView({behavior:'smooth'}); };
+$('#pgNext').onclick = () => { doSearch(spage + 1); $('#tab-search').scrollIntoView({behavior:'smooth'}); };
+$('#btnSelClear').onclick = () => { selected.clear(); $$('#results .vcard').forEach(c => { c.classList.remove('sel'); c.querySelector('input').checked = false; }); updTray(); };
+$('#btnSelDl').onclick = async () => { if (await startDownload([...selected.values()].map(x => ({url:x.url, title:x.title, thumb:x.thumb})))) $('#btnSelClear').onclick(); };
+
+/* ---------- OCR ---------- */
+let imgData = null;
+$('#selEngine').onchange = () => { engineTouched = true; };
+async function loadImage(file) {
+  if (!file || !file.type.startsWith('image/')) return toast('請選擇圖片檔', 'err');
+  const url = URL.createObjectURL(file);
+  const img = new Image(); img.src = url; await img.decode().catch(() => {});
+  // 縮放到最長邊 1600px，JPEG 壓縮 → 上傳快、AI 辨識清楚
+  const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  imgData = { dataUrl: c.toDataURL('image/jpeg', 0.92), canvas: c };
+  $('#imgPrev').src = url; $('#imgPrev').classList.remove('hidden'); $('#btnOcr').disabled = false;
+  $('#ocrStatus').textContent = '圖片已載入，按「開始辨識」';
+}
+$('#fileImg').onchange = e => loadImage(e.target.files[0]);
+const drop = $('#drop');
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => loadImage(e.dataTransfer.files[0]));
+document.addEventListener('paste', e => {
+  if ($('#tab-ocr').classList.contains('hidden')) return;
+  const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/')); if (f) loadImage(f);
+});
+
+// 離線 OCR：灰階 + 對比強化 + 放大，再交給 Tesseract.js（繁中＋英文）
+function preprocess(src) {
+  const k = Math.max(1, 1800 / Math.max(src.width, src.height));
+  const c = document.createElement('canvas'); c.width = src.width * k; c.height = src.height * k;
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height);
+  const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+  let sum = 0; for (let i = 0; i < p.length; i += 4) { const y = .299*p[i] + .587*p[i+1] + .114*p[i+2]; p[i] = y; sum += y; }
+  const mean = sum / (p.length / 4), dark = mean < 110;
+  for (let i = 0; i < p.length; i += 4) { let y = p[i]; if (dark) y = 255 - y; y = Math.max(0, Math.min(255, (y - 128) * 1.6 + 128)); p[i] = p[i+1] = p[i+2] = y; }
+  g.putImageData(d, 0, 0); return c;
+}
+let tessLoading;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve();
+  return tessLoading ||= new Promise((ok, no) => { const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; s.onload = ok; s.onerror = () => no(new Error('無法載入離線辨識元件，請檢查網路')); document.head.appendChild(s); });
+}
+async function ocrLocal() {
+  await loadTesseract();
+  const res = await Tesseract.recognize(preprocess(imgData.canvas), 'chi_tra+eng', {
+    logger: m => { if (m.status) $('#ocrStatus').textContent = '離線辨識：' + ({'recognizing text':'辨識文字','loading language traineddata':'下載語言檔(首次較久)'}[m.status] || m.status) + (m.progress ? ' ' + Math.round(m.progress*100) + '%' : ''); } });
+  const raw = res.data.text || '';
+  const songs = raw.split(/\n+/).map(l => l.replace(/^[\s\d.、)）\-•*·☐☑✓✔]+/, '').replace(/(?<=[一-鿿])\s+(?=[一-鿿])/g, '').trim())
+    .filter(l => l.length >= 2 && /[\p{L}]/u.test(l)).slice(0, 30)
+    .map(l => ({title:l, artist:'', query:l, confidence: .6}));
+  return {songs, raw_text: raw, engine:'local'};
+}
+$('#btnOcr').onclick = async () => {
+  if (!imgData) return;
+  const eng = $('#selEngine').value;
+  if (eng === 'claude' && !S.has_api_key) { toast('請先在「設定」輸入 Claude API 金鑰，或改用其他引擎'); $('#mSettings').classList.add('show'); return; }
+  if (eng === 'gemini' && !S.has_gemini_key) { toast('請先在「設定」輸入免費的 Gemini API 金鑰'); $('#mSettings').classList.add('show'); return; }
+  $('#btnOcr').disabled = true; $('#ocrStatus').innerHTML = '<span class="spin"></span> ' + (eng !== 'local' ? 'AI 辨識中（約 5–20 秒）…' : '準備離線辨識…');
+  try {
+    const r = eng === 'local' ? await ocrLocal() : await api('/api/ocr', {image: imgData.dataUrl, engine: eng});
+    renderOcr(r.songs); $('#ocrRaw').textContent = r.raw_text;
+    $('#ocrStatus').textContent = r.songs.length ? `辨識出 ${r.songs.length} 首，請確認` : '沒有辨識到歌曲，請換張清楚的照片';
+    if (r.songs.length > MAX) toast(`辨識出 ${r.songs.length} 首，每次最多下載 10 首，請刪除部分項目`);
+  } catch(e) { $('#ocrStatus').textContent = ''; toast(e.message, 'err'); }
+  $('#btnOcr').disabled = false;
+};
+function ocrRow(s) {
+  const d = document.createElement('div'); d.className = 'ocr-item';
+  const low = (s.confidence ?? 1) < .7;
+  d.innerHTML = `<span class="n"></span><input type="text" value="${esc(s.query || [s.artist, s.title].filter(Boolean).join(' '))}" placeholder="歌名 / 歌手">
+    <div class="row" style="gap:6px">${s.confidence !== undefined ? `<span class="conf ${low?'low':''}" title="辨識把握度">${low?'⚠ ':''}${Math.round(s.confidence*100)}%</span>` : ''}<button class="icon-btn" title="刪除">✕</button></div>`;
+  d.querySelector('button').onclick = () => { d.remove(); renumber(); };
+  return d;
+}
+function renumber() { $$('#ocrList .ocr-item .n').forEach((n, i) => n.textContent = i + 1); }
+function renderOcr(songs) {
+  $('#ocrList').innerHTML = ''; songs.forEach(s => $('#ocrList').appendChild(ocrRow(s))); renumber();
+  $('#ocrResult').classList.remove('hidden'); $('#ocrMatches').classList.add('hidden');
+}
+$('#btnManual').onclick = () => $('#btnOcrAdd').onclick();
+$('#btnOcrAdd').onclick = () => { $('#ocrList').appendChild(ocrRow({query:''})); renumber(); $('#ocrList .ocr-item:last-child input').focus(); $('#ocrResult').classList.remove('hidden'); };
+
+let matches = [];
+$('#btnOcrSearch').onclick = async () => {
+  const qs = $$('#ocrList input').map(i => i.value.trim()).filter(Boolean);
+  if (!qs.length) return toast('沒有可搜尋的歌名');
+  if (qs.length > MAX) return toast('每次最多 10 首，請刪除部分項目', 'err');
+  $('#btnOcrSearch').disabled = true; $('#ocrMatches').classList.remove('hidden');
+  $('#matchList').innerHTML = `<div class="empty"><span class="spin"></span>　同時搜尋 ${qs.length} 首歌曲中…</div>`;
+  matches = await Promise.all(qs.map(q => api(`/api/search?q=${encodeURIComponent(q)}&page=1&n=5`)
+    .then(r => ({q, items:r.items, pick:0, on:r.items.length > 0})).catch(e => ({q, items:[], pick:0, on:false, err:e.message}))));
+  $('#btnOcrSearch').disabled = false; renderMatches();
+};
+function renderMatches() {
+  $('#matchList').innerHTML = matches.map((m, i) => {
+    const it = m.items[m.pick];
+    if (!it) return `<div class="match off"><div></div><div><b>${i+1}. ${esc(m.q)}</b><div class="hint" style="color:var(--red)">找不到結果 ${esc(m.err||'')}</div></div></div>`;
+    return `<div class="match ${m.on?'':'off'}" data-i="${i}">
+      ${thumbHtml(it)}
+      <div><label class="switch"><input type="checkbox" class="mon" ${m.on?'checked':''}> <span>${i+1}. 搜尋「${esc(m.q)}」</span></label>
+        <div class="vtitle" style="margin-top:4px">${esc(it.title)}</div>
+        <div class="vmeta">${esc(it.channel)}${it.duration ? '・' + fmtDur(it.duration) : ''}</div>
+        <details><summary class="hint" style="cursor:pointer">不是這首？改選其他結果</summary><div class="alt">
+          ${m.items.map((x, j) => `<label><input type="radio" name="m${i}" value="${j}" ${j===m.pick?'checked':''}>
+            <span>${esc(x.title)} <span class="hint">— ${esc(x.channel)} ${fmtDur(x.duration)}</span></span>
+            <button class="p" data-pv="${esc(x.id)}" data-title="${esc(x.title)}">▶ 預覽</button></label>`).join('')}
+        </div></details></div></div>`;
+  }).join('');
+  $$('#matchList .match[data-i]').forEach(el => {
+    const m = matches[+el.dataset.i];
+    el.querySelector('.mon').onchange = e => { m.on = e.target.checked; el.classList.toggle('off', !m.on); updMatchCount(); };
+    el.querySelectorAll('input[type=radio]').forEach(r => r.onchange = () => { m.pick = +r.value; renderMatches(); });
+  });
+  updMatchCount();
+}
+function updMatchCount() { $('#matchCount').textContent = `將下載 ${matches.filter(m => m.on && m.items[m.pick]).length} 首`; }
+$('#btnOcrDl').onclick = () => startDownload(matches.filter(m => m.on && m.items[m.pick]).map(m => { const x = m.items[m.pick]; return {url:x.url, title:x.title, thumb:x.thumb}; }));
+
+/* ---------- 佇列 / 狀態輪詢 ---------- */
+const ST = {queued:'排隊中', downloading:'下載中', processing:'轉檔中', done:'完成', error:'失敗', canceled:'已取消'};
+function renderTasks(tasks) {
+  const el = $('#qlist');
+  if (!tasks.length) { el.innerHTML = '<div class="empty">目前沒有下載工作</div>'; $('#qSummary').textContent = ''; return; }
+  const cnt = k => tasks.filter(t => t.status === k).length;
+  $('#qSummary').textContent = `進行中 ${cnt('downloading')+cnt('processing')}・排隊 ${cnt('queued')}・完成 ${cnt('done')}${cnt('error') ? '・失敗 ' + cnt('error') : ''}`;
+  el.innerHTML = tasks.slice().reverse().map(t => `
+    <div class="qitem ${t.status}">
+      <img src="${esc(t.thumb)}" alt="" onerror="this.style.visibility='hidden'">
+      <div style="min-width:0">
+        <div class="qtitle" title="${esc(t.title)}"><span class="tag">${t.format.toUpperCase()}</span> ${esc(t.title)}</div>
+        <div class="bar"><i style="width:${t.status==='done'?100:t.progress}%"></i></div>
+        <div class="qmeta"><span class="st ${t.status}">${ST[t.status]||t.status}${t.status==='downloading'?' '+t.progress+'%':''}</span>
+          ${t.speed?`<span>⚡ ${esc(t.speed)}</span>`:''}${t.eta?`<span>剩餘 ${esc(t.eta)}</span>`:''}
+          ${t.error?`<span style="color:#ffb3bf">${esc(t.error)}</span>`:''}</div>
+      </div>
+      <div class="row qbtns" style="gap:6px">
+        ${['queued','downloading','processing'].includes(t.status)?`<button class="btn sm danger" data-act="cancel" data-id="${t.id}">取消</button>`:''}
+        ${['error','canceled'].includes(t.status)?`<button class="btn sm" data-act="retry" data-id="${t.id}">重試</button>`:''}
+        ${t.status==='done'&&t.file?`<button class="btn sm" data-act="reveal" data-path="${esc(t.file)}">📂 顯示檔案</button>`:''}
+      </div>
+    </div>`).join('');
+}
+$('#qlist').onclick = e => { const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'reveal') api('/api/open', {path:b.dataset.path, reveal:true}).catch(e => toast(e.message, 'err'));
+  else api('/api/' + b.dataset.act, {id:b.dataset.id}).catch(e => toast(e.message, 'err')); };
+$('#btnClear').onclick = () => api('/api/clear', {});
+
+function renderTools(t) {
+  const names = Object.keys(t), ready = names.every(n => t[n].status === 'ready'), err = names.some(n => t[n].status === 'error');
+  $('#toolDot').className = 'dot ' + (ready ? 'ok' : err ? 'err' : '');
+  $('#toolText').textContent = ready ? '元件就緒' : err ? '元件安裝失敗' : '安裝元件中…';
+  $('#toolBanner').classList.toggle('show', !ready);
+  $('#toolList').innerHTML = names.map(n => { const x = t[n];
+    const s = {ready:'✅ 已就緒', installing:`⏬ 下載中 ${x.progress}%`, checking:'檢查中…', error:'❌ ' + x.error}[x.status];
+    return `<div class="toolbox"><b>${esc(x.label)}</b><br><span class="hint">${esc(s)}</span></div>`; }).join('');
+}
+
+let lastSig = '', firstPoll = true;
+async function poll() {
+  try {
+    const r = await api('/api/state');
+    if (firstPoll) { applySettings(r.settings); $('#ver').textContent = 'v' + r.version; firstPoll = false; }
+    const sig = JSON.stringify(r.tasks); if (sig !== lastSig) { lastSig = sig; renderTasks(r.tasks); }
+    renderTools(r.tools);
+    if (r.finished.length) {
+      chime();
+      const names = r.tasks.filter(t => r.finished.includes(t.id)).map(t => t.title);
+      names.forEach(n => toast('✅ 下載完成：' + n, 'ok'));
+      if (document.hidden) browserNotify('下載完成', names.join('、'));
+      const active = r.tasks.some(t => ['queued','downloading','processing'].includes(t.status));
+      if (!active && r.tasks.filter(t => t.status === 'done').length > 1) setTimeout(() => toast('🎉 全部下載完成！', 'ok'), 600);
+    }
+  } catch(e) { $('#toolText').textContent = '與程式的連線中斷'; $('#toolDot').className = 'dot err'; }
+  setTimeout(poll, 800);
+}
+poll();
+</script>
+</body>
+</html>
