@@ -8,7 +8,7 @@
 |---|---|
 | 🔗 貼上網址 | 每行一個網址，一次最多 10 個，支援 youtube.com、youtu.be、Shorts、YouTube Music |
 | 📷 拍照辨識 | 拍照、上傳、拖曳或 Ctrl/⌘+V 貼上截圖 → 辨識出多首歌 → 可修改文字 → 每首自動搜尋前 5 筆 → 確認或改選 → 一次下載 |
-| 🔍 關鍵字搜尋 | 每頁 10 筆，有上一頁／下一頁；點縮圖可直接在程式內觀看影片；勾選最多 10 首後下載 |
+| 🔍 關鍵字搜尋 | 可另外填「頻道名稱或作者」，該頻道的影片會排在前面並標示 ✓ 頻道相符；也可勾選「只顯示這個頻道的影片」。每頁 10 筆，有上一頁／下一頁；點縮圖可直接觀看；勾選最多 10 首後下載 |
 
 - 輸出格式：**MP3**（128–320 kbps）、**MP4**（優先 H.264，相容性最好）、**MKV**；畫質可選 360p 到 4K
 - 同時下載數可設定 1–10 首，其餘自動排隊；可以取消、重試、顯示檔案位置
@@ -66,6 +66,27 @@
 | 離線辨識（Tesseract） | 適合清楚的印刷字，手寫字效果較差；會先做灰階、對比強化、放大等前處理 | 免金鑰；第一次使用會下載語言檔 |
 
 **拍照小技巧**：光線充足、正面拍攝、讓文字佔滿畫面、一行寫一首歌。
+
+## Claude Code skill
+
+專案內附一個 Claude Code skill（`.claude/skills/yt-grabber/`），可以直接請 Claude 幫您搜尋、下載，例如：
+
+> 幫我下載周杰倫頻道的「晴天」MP3
+> 這張歌單照片裡的歌全部下載成 MP3
+
+**使用方式**
+- **在這個專案裡：** 用 Claude Code 開啟這個專案資料夾，skill 會自動載入。
+- **在任何地方都能用：**
+  1. 把 `.claude/skills/yt-grabber` 整個資料夾複製到 `~/.claude/skills/`。
+  2. 設定環境變數 `YTG_HOME` 指向這個專案資料夾。
+
+Skill 背後是一個命令列工具，也可以自己在終端機使用：
+
+```bash
+python .claude/skills/yt-grabber/scripts/ytg.py search "晴天" --channel "周杰倫"
+python .claude/skills/yt-grabber/scripts/ytg.py download <網址> --format mp3
+python .claude/skills/yt-grabber/scripts/ytg.py ocr 歌單.jpg
+```
 
 ## 自行打包（開發者）
 

@@ -334,21 +334,58 @@ def _fmt_entry(e):
     }
 
 
-def search(q, page=1, n=PAGE):
-    q = q.strip()
+# 頻道名稱常見的附加字，比對時忽略（例如「周興哲 - Topic」「JayChouVEVO」「XXX 官方頻道」）
+_CH_NOISE = re.compile(r"(-\s*topic|vevo|official|官方頻道|官方|頻道|channel|music|音樂)", re.I)
+
+
+def _norm(text):
+    text = _CH_NOISE.sub("", (text or "").lower())
+    return re.sub(r"[\s\W_]+", "", text)
+
+
+def channel_score(item, channel):
+    """頻道相符程度：3 完全相符、2 部分相符、1 只出現在標題、0 不相符。"""
+    want = _norm(channel)
+    if not want:
+        return 0
+    have = _norm(item.get("channel"))
+    if have and have == want:
+        return 3
+    if have and len(want) >= 2 and (want in have or (len(have) >= 2 and have in want)):
+        return 2
+    return 1 if want in _norm(item.get("title")) else 0
+
+
+def search(q, page=1, n=PAGE, channel="", strict=False):
+    """關鍵字搜尋；channel（頻道名稱或作者）會一併送給 YouTube 搜尋，並把該頻道的影片排在最前面。
+    strict=True 時只保留頻道相符的影片。"""
+    q, channel = q.strip(), (channel or "").strip()
+    if not q and not channel:
+        raise RuntimeError("請輸入關鍵字或頻道名稱")
+    key = (q, channel.lower(), bool(strict))
     need = page * n + 1
     with _search_lock:
-        cached = _search_cache.get(q, {"items": [], "end": False})
+        cached = _search_cache.get(key, {"items": [], "end": False})
     if len(cached["items"]) < need and not cached["end"]:
-        want = max(need, 30) if page == 1 else need + 20
+        # 指定頻道時多抓一些結果，篩選後才夠排滿頁面
+        base = 50 if channel else 30
+        want = max(need * (3 if strict else 1), base) if page == 1 else need * (3 if strict else 1) + 20
+        terms = q if (not channel or channel.lower() in q.lower()) else (q + " " + channel).strip()
         code, out, err = run_ytdlp(["--flat-playlist", "-J", "--no-warnings",
-                                    "ytsearch%d:%s" % (want, q)])
+                                    "ytsearch%d:%s" % (want, terms)])
         if code != 0:
             raise RuntimeError(_clean_err(err) or "搜尋失敗")
         entries = [e for e in (json.loads(out).get("entries") or []) if e and e.get("id")]
-        cached = {"items": [_fmt_entry(e) for e in entries], "end": len(entries) < want}
+        items = [_fmt_entry(e) for e in entries]
+        if channel:
+            for it in items:
+                it["channel_match"] = channel_score(it, channel)
+            if strict:
+                items = [it for it in items if it["channel_match"] >= 2]
+            items.sort(key=lambda it: -min(it["channel_match"], 2))   # 穩定排序：保留 YouTube 原本的相關性順序
+        cached = {"items": items, "end": len(entries) < want}
         with _search_lock:
-            _search_cache[q] = cached
+            _search_cache[key] = cached
     start = (page - 1) * n
     items = cached["items"][start:start + n]
     return {"items": items, "page": page, "has_next": len(cached["items"]) > start + n}
@@ -868,7 +905,8 @@ class Handler(BaseHTTPRequestHandler):
                                         "version": APP_VERSION})
             if u.path == "/api/search":
                 return self._send(200, search(qs.get("q", ""), int(qs.get("page", 1)),
-                                              max(1, min(10, int(qs.get("n", PAGE))))))
+                                              max(1, min(10, int(qs.get("n", PAGE)))),
+                                              qs.get("channel", ""), qs.get("strict") == "1"))
         except Exception as e:  # noqa: BLE001
             return self._send(500, {"error": str(e)})
         self._send(404, {"error": "not found"})

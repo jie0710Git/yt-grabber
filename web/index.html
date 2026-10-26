@@ -138,7 +138,9 @@ textarea{min-height:170px;resize:vertical;font-family:ui-monospace,Consolas,mono
 .drop.over{border-color:var(--cyan);background:rgba(46,230,255,.08)}
 .drop img{max-width:100%;max-height:300px;border-radius:10px;margin-top:12px;border:1px solid var(--line)}
 .ocr-list{display:flex;flex-direction:column;gap:10px}
-.ocr-item{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center}
+.ocr-item{display:grid;grid-template-columns:28px 1.4fr 1fr auto;gap:10px;align-items:center}
+.search-grid{display:grid;grid-template-columns:1.5fr 1fr auto;gap:10px;align-items:end}
+.chmatch{display:inline-block;font-size:12px;font-weight:800;padding:1px 7px;border-radius:6px;border:1px solid var(--green);color:var(--green);margin-left:6px}
 .ocr-item .n{color:var(--cyan);font-weight:800;text-align:center}
 .conf{font-size:12px;padding:2px 7px;border-radius:7px;border:1px solid var(--line);color:var(--hint)}
 .conf.low{border-color:var(--amber);color:var(--amber)}
@@ -201,6 +203,9 @@ footer{margin-top:22px;color:var(--hint);font-size:13px;text-align:center}
   .set-grid{grid-template-columns:1fr}
   .tools{grid-template-columns:1fr}
   .match{grid-template-columns:1fr}
+  .search-grid{grid-template-columns:1fr}
+  .ocr-item{grid-template-columns:28px 1fr auto}
+  .ocr-item .q-ch{grid-column:2}
   .qitem{grid-template-columns:72px 1fr}
   .qitem img{width:72px;height:41px}
   .qitem .qbtns{grid-column:1/-1}
@@ -336,11 +341,18 @@ footer{margin-top:22px;color:var(--hint);font-size:13px;text-align:center}
   <!-- 搜尋 -->
   <section class="card panel hidden" id="tab-search">
     <h2>關鍵字搜尋</h2>
-    <form class="row" id="searchForm">
-      <input type="text" id="q" placeholder="輸入歌名、歌手或影片關鍵字，例如：周杰倫 晴天" style="flex:1;min-width:220px">
-      <button class="btn primary" type="submit">🔍 搜尋</button>
+    <form id="searchForm">
+      <div class="search-grid">
+        <div><span class="label">關鍵字</span>
+          <input type="text" id="q" placeholder="歌名或影片關鍵字，例如：晴天"></div>
+        <div><span class="label">頻道名稱或作者 <span class="hint" style="font-weight:400">（選填，可提高精準度）</span></span>
+          <input type="text" id="qch" placeholder="例如：周杰倫"></div>
+        <button class="btn primary" type="submit">🔍 搜尋</button>
+      </div>
+      <label class="switch mt" style="font-size:14px" title="勾選後只顯示頻道名稱相符的影片；不勾選則相符的影片排在最前面">
+        <input type="checkbox" id="qstrict"> 只顯示這個頻道的影片</label>
     </form>
-    <p class="hint">每頁顯示 10 筆；點縮圖可先觀看影片，勾選後按下方「下載所選」。</p>
+    <p class="hint">每頁顯示 10 筆；有填頻道時，該頻道的影片會排在前面並標示「✓ 頻道相符」。點縮圖可先觀看影片，勾選後按下方「下載所選」。</p>
     <div id="results" class="grid"></div>
     <div class="pager hidden" id="pager">
       <button class="btn sm" id="pgPrev">◀ 上一頁</button>
@@ -572,21 +584,24 @@ function thumbHtml(it) {
 document.addEventListener('click', e => { const b = e.target.closest('[data-pv]'); if (b) { e.preventDefault(); preview(b.dataset.pv, b.dataset.title); } });
 
 /* ---------- 搜尋 ---------- */
-let sq = '', spage = 1, selected = new Map();
+let sq = '', sch = '', sstrict = false, spage = 1, selected = new Map();
+const chBadge = it => (it.channel_match || 0) >= 2 ? '<span class="chmatch">✓ 頻道相符</span>' : '';
+const searchUrl = (q, ch, page, n, strict) => `/api/search?q=${encodeURIComponent(q)}&channel=${encodeURIComponent(ch||'')}&page=${page}&n=${n}${strict?'&strict=1':''}`;
 async function doSearch(page) {
-  if (!sq) return;
+  if (!sq && !sch) return;
   spage = page;
-  $('#results').innerHTML = `<div class="empty" style="grid-column:1/-1"><span class="spin"></span>　搜尋「${esc(sq)}」第 ${page} 頁中…</div>`;
+  const what = [sq && `「${esc(sq)}」`, sch && `頻道「${esc(sch)}」`].filter(Boolean).join('＋');
+  $('#results').innerHTML = `<div class="empty" style="grid-column:1/-1"><span class="spin"></span>　搜尋${what}第 ${page} 頁中…</div>`;
   $('#pager').classList.add('hidden');
   try {
-    const r = await api(`/api/search?q=${encodeURIComponent(sq)}&page=${page}`);
-    if (!r.items.length) { $('#results').innerHTML = '<div class="empty" style="grid-column:1/-1">找不到結果，換個關鍵字試試</div>'; return; }
+    const r = await api(searchUrl(sq, sch, page, 10, sstrict));
+    if (!r.items.length) { $('#results').innerHTML = `<div class="empty" style="grid-column:1/-1">找不到結果${sstrict ? '。可以取消勾選「只顯示這個頻道的影片」，或確認頻道名稱是否正確' : '，換個關鍵字試試'}</div>`; return; }
     $('#results').innerHTML = r.items.map((it, i) => `
       <div class="vcard ${selected.has(it.id)?'sel':''}" data-id="${esc(it.id)}">
         ${thumbHtml(it)}
         <div class="vbody">
           <div class="vtitle" title="${esc(it.title)}">${(page-1)*10+i+1}. ${esc(it.title)}</div>
-          <div class="vmeta">${esc(it.channel)}${it.views ? '・' + fmtViews(it.views) : ''}</div>
+          <div class="vmeta">${esc(it.channel)}${chBadge(it)}${it.views ? '・' + fmtViews(it.views) : ''}</div>
           <div class="vact"><label class="check"><input type="checkbox" ${selected.has(it.id)?'checked':''}> 選取下載</label></div>
         </div></div>`).join('');
     r.items.forEach(it => { $(`.vcard[data-id="${CSS.escape(it.id)}"] input`).onchange = e => toggleSel(it, e.target); });
@@ -604,7 +619,8 @@ function updTray() {
   $('#selN').textContent = selected.size; $('#tray').classList.toggle('show', selected.size > 0);
   $('#selNames').textContent = [...selected.values()].map(x => x.title).join('、');
 }
-$('#searchForm').onsubmit = e => { e.preventDefault(); sq = $('#q').value.trim(); if (!sq) return toast('請輸入關鍵字'); doSearch(1); };
+$('#searchForm').onsubmit = e => { e.preventDefault(); sq = $('#q').value.trim(); sch = $('#qch').value.trim(); sstrict = $('#qstrict').checked;
+  if (!sq && !sch) return toast('請輸入關鍵字或頻道名稱'); doSearch(1); };
 $('#pgPrev').onclick = () => { doSearch(spage - 1); $('#tab-search').scrollIntoView({behavior:'smooth'}); };
 $('#pgNext').onclick = () => { doSearch(spage + 1); $('#tab-search').scrollIntoView({behavior:'smooth'}); };
 $('#btnSelClear').onclick = () => { selected.clear(); $$('#results .vcard').forEach(c => { c.classList.remove('sel'); c.querySelector('input').checked = false; }); updTray(); };
@@ -679,7 +695,9 @@ $('#btnOcr').onclick = async () => {
 function ocrRow(s) {
   const d = document.createElement('div'); d.className = 'ocr-item';
   const low = (s.confidence ?? 1) < .7;
-  d.innerHTML = `<span class="n"></span><input type="text" value="${esc(s.query || [s.artist, s.title].filter(Boolean).join(' '))}" placeholder="歌名 / 歌手">
+  const kw = s.title ? s.title : (s.query || '');
+  d.innerHTML = `<span class="n"></span><input type="text" class="q-kw" value="${esc(kw)}" placeholder="歌名 / 關鍵字">
+    <input type="text" class="q-ch" value="${esc(s.artist || '')}" placeholder="歌手 / 頻道（選填）">
     <div class="row" style="gap:6px">${s.confidence !== undefined ? `<span class="conf ${low?'low':''}" title="辨識把握度">${low?'⚠ ':''}${Math.round(s.confidence*100)}%</span>` : ''}<button class="icon-btn" title="刪除">✕</button></div>`;
   d.querySelector('button').onclick = () => { d.remove(); renumber(); };
   return d;
@@ -690,31 +708,32 @@ function renderOcr(songs) {
   $('#ocrResult').classList.remove('hidden'); $('#ocrMatches').classList.add('hidden');
 }
 $('#btnManual').onclick = () => $('#btnOcrAdd').onclick();
-$('#btnOcrAdd').onclick = () => { $('#ocrList').appendChild(ocrRow({query:''})); renumber(); $('#ocrList .ocr-item:last-child input').focus(); $('#ocrResult').classList.remove('hidden'); };
+$('#btnOcrAdd').onclick = () => { $('#ocrList').appendChild(ocrRow({query:''})); renumber(); $('#ocrList .ocr-item:last-child .q-kw').focus(); $('#ocrResult').classList.remove('hidden'); };
 
 let matches = [];
 $('#btnOcrSearch').onclick = async () => {
-  const qs = $$('#ocrList input').map(i => i.value.trim()).filter(Boolean);
+  const qs = $$('#ocrList .ocr-item').map(r => ({q:r.querySelector('.q-kw').value.trim(), ch:r.querySelector('.q-ch').value.trim()})).filter(x => x.q || x.ch);
   if (!qs.length) return toast('沒有可搜尋的歌名');
   if (qs.length > MAX) return toast('每次最多 10 首，請刪除部分項目', 'err');
   $('#btnOcrSearch').disabled = true; $('#ocrMatches').classList.remove('hidden');
   $('#matchList').innerHTML = `<div class="empty"><span class="spin"></span>　同時搜尋 ${qs.length} 首歌曲中…</div>`;
-  matches = await Promise.all(qs.map(q => api(`/api/search?q=${encodeURIComponent(q)}&page=1&n=5`)
-    .then(r => ({q, items:r.items, pick:0, on:r.items.length > 0})).catch(e => ({q, items:[], pick:0, on:false, err:e.message}))));
+  matches = await Promise.all(qs.map(({q, ch}) => api(searchUrl(q, ch, 1, 5, false))
+    .then(r => ({q, ch, items:r.items, pick:0, on:r.items.length > 0})).catch(e => ({q, ch, items:[], pick:0, on:false, err:e.message}))));
   $('#btnOcrSearch').disabled = false; renderMatches();
 };
 function renderMatches() {
   $('#matchList').innerHTML = matches.map((m, i) => {
     const it = m.items[m.pick];
-    if (!it) return `<div class="match off"><div></div><div><b>${i+1}. ${esc(m.q)}</b><div class="hint" style="color:var(--red)">找不到結果 ${esc(m.err||'')}</div></div></div>`;
+    const label = esc(m.q) + (m.ch ? `」＋頻道「${esc(m.ch)}` : '');
+    if (!it) return `<div class="match off"><div></div><div><b>${i+1}. ${label}</b><div class="hint" style="color:var(--red)">找不到結果 ${esc(m.err||'')}</div></div></div>`;
     return `<div class="match ${m.on?'':'off'}" data-i="${i}">
       ${thumbHtml(it)}
-      <div><label class="switch"><input type="checkbox" class="mon" ${m.on?'checked':''}> <span>${i+1}. 搜尋「${esc(m.q)}」</span></label>
+      <div><label class="switch"><input type="checkbox" class="mon" ${m.on?'checked':''}> <span>${i+1}. 搜尋「${label}」</span></label>
         <div class="vtitle" style="margin-top:4px">${esc(it.title)}</div>
-        <div class="vmeta">${esc(it.channel)}${it.duration ? '・' + fmtDur(it.duration) : ''}</div>
+        <div class="vmeta">${esc(it.channel)}${chBadge(it)}${it.duration ? '・' + fmtDur(it.duration) : ''}</div>
         <details><summary class="hint" style="cursor:pointer">不是這首？改選其他結果</summary><div class="alt">
           ${m.items.map((x, j) => `<label><input type="radio" name="m${i}" value="${j}" ${j===m.pick?'checked':''}>
-            <span>${esc(x.title)} <span class="hint">— ${esc(x.channel)} ${fmtDur(x.duration)}</span></span>
+            <span>${esc(x.title)} <span class="hint">— ${esc(x.channel)} ${fmtDur(x.duration)}</span>${chBadge(x)}</span>
             <button class="p" data-pv="${esc(x.id)}" data-title="${esc(x.title)}">▶ 預覽</button></label>`).join('')}
         </div></details></div></div>`;
   }).join('');
