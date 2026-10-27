@@ -34,7 +34,8 @@ APP_NAME = "YT 影音下載器"
 APP_VERSION = "1.0.0"
 DEFAULT_PORT = 17860
 OCR_MODEL = "claude-opus-5-5"
-MAX_BATCH = 10
+MAX_BATCH = 10            # 同時下載數上限（1～10）
+MAX_PER_REQUEST = 500     # 一次加入下載清單的數量不限 10 首，只設安全上限
 
 IS_WIN = sys.platform.startswith("win")
 IS_MAC = sys.platform == "darwin"
@@ -1036,8 +1037,8 @@ class Handler(BaseHTTPRequestHandler):
                 items = body.get("items") or []
                 if not items:
                     return self._send(400, {"error": "沒有要下載的項目"})
-                if len(items) > MAX_BATCH:
-                    return self._send(400, {"error": "每次最多 %d 首" % MAX_BATCH})
+                if len(items) > MAX_PER_REQUEST:
+                    return self._send(400, {"error": "一次最多加入 %d 首" % MAX_PER_REQUEST})
                 bad = [i.get("url", "") for i in items if not YT_RE.match(i.get("url", "").strip())]
                 if bad:
                     return self._send(400, {"error": "不是有效的 YouTube 網址：" + bad[0][:80]})

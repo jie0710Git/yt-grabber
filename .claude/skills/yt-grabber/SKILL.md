@@ -1,6 +1,6 @@
 ---
 name: yt-grabber
-description: 搜尋並下載 YouTube 音樂或影片（MP3 / MP4 / MKV），支援用「頻道名稱或作者」提高搜尋精準度、一次下載 1–10 首、播放清單、以及從照片（含手寫歌單）辨識歌名。當使用者想找 YouTube 上的歌曲或影片、要把 YouTube 網址存成 MP3 或 MP4、要下載某位歌手或某個頻道的影片、拍了歌單照片想全部下載，或提到「YT 影音下載器」時使用。Search and download YouTube audio/video with channel-aware search, batch downloads, playlists and photo-based song-list OCR.
+description: 搜尋並下載 YouTube 音樂或影片（MP3 / MP4 / MKV），支援用「頻道名稱或作者」提高搜尋精準度、一次下載不限數量（同時下載 1–10 首、其餘排隊）、播放清單、以及從照片（含手寫歌單）辨識歌名。當使用者想找 YouTube 上的歌曲或影片、要把 YouTube 網址存成 MP3 或 MP4、要下載某位歌手或某個頻道的影片、拍了歌單照片想全部下載，或提到「YT 影音下載器」時使用。Search and download YouTube audio/video with channel-aware search, batch downloads, playlists and photo-based song-list OCR.
 ---
 
 # YT 影音下載器 skill
@@ -27,7 +27,7 @@ description: 搜尋並下載 YouTube 音樂或影片（MP3 / MP4 / MKV），支�
    - 只知道頻道、不知道歌名時，關鍵字可以留空：`YTG search --channel "某頻道" --strict`。
    - 換頁用 `--page 2`。每頁筆數用 `--n`，預設 10。
 2. **整理結果給使用者確認。** 列出編號、標題、頻道、長度，並註明哪些有 `channel_match >= 2`（頻道相符）。請使用者選擇，或確認你建議的那一筆。
-3. **下載使用者選定的網址。** 一次 1–10 個：
+3. **下載使用者選定的網址。** 一次可以給任意數量，會依 `--concurrency` 同時下載、其餘排隊：
    ```bash
    YTG download URL1 URL2 --format mp3 --json
    ```
@@ -50,7 +50,7 @@ YTG batch --lines "晴天, 周杰倫" "小幸運，田馥甄" --json
 
 - 每行的格式是「歌名, 頻道」，「,」或「，」都可以，頻道可以省略。標題列（歌名、頻道）會自動略過。
 - 舊版 .xls / .doc 不支援，請使用者另存為 .xlsx / .docx。
-- 每首預設回傳 3 筆候選結果（`--n` 可調），`items[0]` 是建議的那一筆。請把清單整理給使用者確認：特別標出找不到結果的、以及第一筆不是頻道相符的項目。確認後再分批下載，每批 10 個網址。
+- 每首預設回傳 3 筆候選結果（`--n` 可調），`items[0]` 是建議的那一筆。請把清單整理給使用者確認：特別標出找不到結果的、以及第一筆不是頻道相符的項目。確認後把選定的網址一次交給 `download`。
 
 ## 照片歌單辨識
 
@@ -70,7 +70,7 @@ YTG ocr 路徑/歌單.jpg --json
 YTG playlist "https://www.youtube.com/playlist?list=..." --json   # 先看有幾部
 ```
 
-確認數量後，把 `items[].url` 交給 `download`。超過 10 部就分批，每批最多 10 個。
+確認數量後，把 `items[].url` 一次交給 `download`。
 
 ## 其他
 

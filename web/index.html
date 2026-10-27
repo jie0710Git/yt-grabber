@@ -293,12 +293,12 @@ footer{margin-top:22px;color:var(--hint);font-size:13px;text-align:center}
   <!-- 網址 -->
   <section class="card panel" id="tab-url">
     <h2>貼上 YouTube 網址</h2>
-    <p class="hint" style="margin-top:-6px">每行一個網址，一次最多 10 個。支援 youtube.com、youtu.be、Shorts、YouTube Music。</p>
+    <p class="hint" style="margin-top:-6px">每行一個網址，數量不限，會依「同時下載數」自動排隊。支援 youtube.com、youtu.be、Shorts、YouTube Music。</p>
     <textarea id="urlBox" placeholder="https://www.youtube.com/watch?v=xxxxxxxxxxx&#10;https://youtu.be/xxxxxxxxxxx"></textarea>
     <div class="row mt">
       <button class="btn primary big" id="btnUrlDl">⬇ 開始下載</button>
       <button class="btn" id="btnPaste">📋 從剪貼簿貼上</button>
-      <span class="hint" id="urlCount">0 / 10 個網址</span>
+      <span class="hint" id="urlCount">0 個網址</span>
       <label class="switch" title="網址含 list= 時，下載清單中的全部影片（最多 300 部，依同時下載數排隊）"><input type="checkbox" id="optPlaylist"> 播放清單網址：下載整個清單</label>
     </div>
   </section>
@@ -371,7 +371,7 @@ footer{margin-top:22px;color:var(--hint);font-size:13px;text-align:center}
     <div id="results" class="grid"></div>
     <div class="pager hidden" id="pager"></div>
     <div class="tray" id="tray">
-      <span>已選 <b id="selN">0</b> / 10 首</span>
+      <span>已選 <b id="selN">0</b> 首</span>
       <span class="hint" id="selNames" style="flex:1;min-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span>
       <button class="btn sm ghost" id="btnSelClear">清除</button>
       <button class="btn primary" id="btnSelDl">⬇ 下載所選</button>
@@ -471,7 +471,10 @@ const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S = {};            // settings
 let tools = {};
-const MAX = 10;
+const MAX = 10;          // 同時下載數上限（1～10）
+const DL_LIMIT = 500;    // 一次加入下載清單的安全上限（不限 10 首）
+/* 同時最多執行 n 個非同步工作 */
+async function runPool(list, n, fn) { let i = 0; await Promise.all(Array.from({length: Math.min(n, list.length)}, async () => { while (i < list.length) { const k = i++; await fn(list[k], k); } })); }
 
 async function api(path, body) {
   const opt = body === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)};
@@ -563,7 +566,7 @@ $$('.tab').forEach(t => t.onclick = () => {
 });
 
 /* ---------- 下載 ---------- */
-async function startDownload(items, limit = MAX) {
+async function startDownload(items, limit = DL_LIMIT) {
   if (!items.length) return toast('請先選擇要下載的項目');
   if (items.length > limit) return toast(`每次最多 ${limit} 首`, 'err');
   askNotify();
@@ -577,8 +580,8 @@ async function startDownload(items, limit = MAX) {
 const YT = /^https?:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\/\S+/i;
 function parseUrls() { return $('#urlBox').value.split(/[\s,]+/).map(s => s.trim()).filter(Boolean); }
 $('#urlBox').oninput = () => { const u = parseUrls(), ok = u.filter(x => YT.test(x)).length;
-  $('#urlCount').textContent = `${ok} / 10 個網址` + (u.length > ok ? `（${u.length-ok} 個格式不正確）` : '');
-  $('#urlCount').style.color = (ok > MAX || u.length > ok) ? 'var(--amber)' : ''; };
+  $('#urlCount').textContent = `${ok} 個網址` + (u.length > ok ? `（${u.length-ok} 個格式不正確）` : '');
+  $('#urlCount').style.color = u.length > ok ? 'var(--amber)' : ''; };
 $('#btnPaste').onclick = async () => { try { const t = await navigator.clipboard.readText(); $('#urlBox').value += ($('#urlBox').value ? '\n' : '') + t; $('#urlBox').oninput(); } catch(e) { toast('瀏覽器不允許讀取剪貼簿，請用 Ctrl/⌘+V 貼上'); } };
 $('#btnUrlDl').onclick = async () => {
   const u = parseUrls(), bad = u.filter(x => !YT.test(x));
@@ -598,7 +601,6 @@ $('#btnUrlDl').onclick = async () => {
     } catch(e) { toast(e.message, 'err'); }
     b.disabled = false; b.innerHTML = '⬇ 開始下載'; return;
   }
-  if (u.length > MAX) return toast('一次最多 10 個網址', 'err');
   if (await startDownload(u.map(url => ({url})))) { $('#urlBox').value = ''; $('#urlBox').oninput(); }
 };
 
@@ -664,7 +666,7 @@ async function doSearch(page) {
   } catch(e) { $('#results').innerHTML = `<div class="empty" style="grid-column:1/-1;color:var(--red)">搜尋失敗：${esc(e.message)}</div>`; }
 }
 function toggleSel(it, cb) {
-  if (cb.checked) { if (selected.size >= MAX) { cb.checked = false; return toast('一次最多選 10 首'); } selected.set(it.id, it); }
+  if (cb.checked) selected.set(it.id, it);
   else selected.delete(it.id);
   cb.closest('.vcard').classList.toggle('sel', cb.checked); updTray();
 }
@@ -764,7 +766,7 @@ function updBTray() {
 }
 $('#btnBAll').onclick = () => { brows.forEach(m => m.on = !!m.items[m.pick]); renderBatch(); };
 $('#btnBNone').onclick = () => { brows.forEach(m => m.on = false); renderBatch(); };
-$('#btnBDl').onclick = () => startDownload(brows.filter(m => m.on && m.items[m.pick]).map(m => { const x = m.items[m.pick]; return {url:x.url, title:x.title, thumb:x.thumb}; }), BMAX);
+$('#btnBDl').onclick = () => startDownload(brows.filter(m => m.on && m.items[m.pick]).map(m => { const x = m.items[m.pick]; return {url:x.url, title:x.title, thumb:x.thumb}; }));
 
 /* ---------- OCR ---------- */
 let imgData = null;
@@ -828,7 +830,6 @@ $('#btnOcr').onclick = async () => {
     const r = eng === 'local' ? await ocrLocal() : await api('/api/ocr', {image: imgData.dataUrl, engine: eng});
     renderOcr(r.songs); $('#ocrRaw').textContent = r.raw_text;
     $('#ocrStatus').textContent = r.songs.length ? `辨識出 ${r.songs.length} 首，請確認` : '沒有辨識到歌曲，請換張清楚的照片';
-    if (r.songs.length > MAX) toast(`辨識出 ${r.songs.length} 首，每次最多下載 10 首，請刪除部分項目`);
   } catch(e) { $('#ocrStatus').textContent = ''; toast(e.message, 'err'); }
   $('#btnOcr').disabled = false;
 };
@@ -854,11 +855,14 @@ let matches = [];
 $('#btnOcrSearch').onclick = async () => {
   const qs = $$('#ocrList .ocr-item').map(r => ({q:r.querySelector('.q-kw').value.trim(), ch:r.querySelector('.q-ch').value.trim()})).filter(x => x.q || x.ch);
   if (!qs.length) return toast('沒有可搜尋的歌名');
-  if (qs.length > MAX) return toast('每次最多 10 首，請刪除部分項目', 'err');
   $('#btnOcrSearch').disabled = true; $('#ocrMatches').classList.remove('hidden');
   $('#matchList').innerHTML = `<div class="empty"><span class="spin"></span>　同時搜尋 ${qs.length} 首歌曲中…</div>`;
-  matches = await Promise.all(qs.map(({q, ch}) => api(searchUrl(q, ch, 1, 5, false))
-    .then(r => ({q, ch, items:r.items, pick:0, on:r.items.length > 0})).catch(e => ({q, ch, items:[], pick:0, on:false, err:e.message}))));
+  matches = new Array(qs.length);
+  await runPool(qs, 4, async ({q, ch}, k) => {   // 同時搜尋 4 首，歌很多時也不會卡住
+    try { const r = await api(searchUrl(q, ch, 1, 5, false)); matches[k] = {q, ch, items:r.items, pick:0, on:r.items.length > 0}; }
+    catch(e) { matches[k] = {q, ch, items:[], pick:0, on:false, err:e.message}; }
+    $('#matchList').innerHTML = `<div class="empty"><span class="spin"></span>　已搜尋 ${matches.filter(Boolean).length} / ${qs.length} 首…</div>`;
+  });
   $('#btnOcrSearch').disabled = false; renderMatches();
 };
 function renderMatches() {
