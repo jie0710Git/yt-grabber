@@ -125,7 +125,15 @@ textarea{min-height:170px;resize:vertical;font-family:ui-monospace,Consolas,mono
   border:1.5px solid var(--line);border-radius:9px;padding:6px 10px;flex:1;justify-content:center;background:var(--input)}
 .check input{accent-color:var(--cyan);width:17px;height:17px}
 .vcard.sel .check{border-color:var(--cyan);color:#fff}
-.pager{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:16px}
+.pager{display:flex;gap:6px;align-items:center;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.pgn{min-width:38px;height:36px;padding:0 10px;border-radius:9px;border:1.5px solid var(--line);background:var(--card2);color:var(--text);font-weight:700}
+.pgn:hover:not(:disabled){border-color:var(--cyan)}
+.pgn.on{background:linear-gradient(135deg,#17c3e6,#6f55f5);border-color:transparent;color:#fff}
+.pgn:disabled{opacity:.4;cursor:not-allowed}
+.pgdots{color:var(--hint);padding:0 4px}
+.modebar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.bstat{font-size:13px;font-weight:700;margin-left:6px}
+.bstat.err{color:var(--red)} .bstat.wait{color:var(--amber)}
 
 /* Selection tray */
 .tray{position:sticky;bottom:12px;z-index:5;margin-top:16px;display:none;align-items:center;gap:12px;flex-wrap:wrap;
@@ -340,7 +348,14 @@ footer{margin-top:22px;color:var(--hint);font-size:13px;text-align:center}
 
   <!-- 搜尋 -->
   <section class="card panel hidden" id="tab-search">
-    <h2>關鍵字搜尋</h2>
+    <div class="modebar">
+      <h2 style="margin:0">關鍵字搜尋</h2>
+      <div class="seg" id="segMode">
+        <button data-m="single" class="on">🔍 單首搜尋</button>
+        <button data-m="batch">📋 批次搜尋（多首）</button>
+      </div>
+    </div>
+    <div id="modeSingle">
     <form id="searchForm">
       <div class="search-grid">
         <div><span class="label">關鍵字</span>
@@ -354,16 +369,38 @@ footer{margin-top:22px;color:var(--hint);font-size:13px;text-align:center}
     </form>
     <p class="hint">每頁顯示 10 筆；有填頻道時，該頻道的影片會排在前面並標示「✓ 頻道相符」。點縮圖可先觀看影片，勾選後按下方「下載所選」。</p>
     <div id="results" class="grid"></div>
-    <div class="pager hidden" id="pager">
-      <button class="btn sm" id="pgPrev">◀ 上一頁</button>
-      <span id="pgInfo" class="chip"></span>
-      <button class="btn sm" id="pgNext">下一頁 ▶</button>
-    </div>
+    <div class="pager hidden" id="pager"></div>
     <div class="tray" id="tray">
       <span>已選 <b id="selN">0</b> / 10 首</span>
       <span class="hint" id="selNames" style="flex:1;min-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span>
       <button class="btn sm ghost" id="btnSelClear">清除</button>
       <button class="btn primary" id="btnSelDl">⬇ 下載所選</button>
+    </div>
+    </div>
+
+    <!-- 批次搜尋 -->
+    <div id="modeBatch" class="hidden">
+      <p class="hint" style="margin-top:0">一行一首歌，最多 50 行。格式：<b style="color:var(--text)">歌名, 頻道</b>（頻道可省略，「,」或「，」都可以）。
+        也可以匯入 Word（每段或表格每列一首）、Excel（A 欄歌名、B 欄頻道，或同一格用逗號隔開）、CSV、TXT。</p>
+      <textarea id="batchBox" spellcheck="false" placeholder="晴天, 周杰倫&#10;小幸運，田馥甄&#10;夜曲"></textarea>
+      <div class="row mt">
+        <label class="btn">📄 匯入 Word / Excel<input type="file" id="batchFile" accept=".docx,.xlsx,.xlsm,.csv,.tsv,.txt" hidden></label>
+        <button class="btn sm ghost" id="btnTemplate" title="下載可用 Excel 開啟的範例檔">⬇ 範例檔</button>
+        <span class="hint" id="batchCount">0 / 50 行</span>
+        <div class="spacer"></div>
+        <label class="switch" style="font-size:14px" title="勾選後每首只保留頻道相符的影片"><input type="checkbox" id="batchStrict"> 只找頻道相符的影片</label>
+        <button class="btn primary" id="btnBatch">🔍 批次搜尋</button>
+      </div>
+      <div id="batchProg" class="hint mt"></div>
+      <div id="batchList" class="ocr-list mt"></div>
+      <div class="pager hidden" id="bPager"></div>
+      <div class="tray" id="bTray">
+        <span>已選 <b id="bSelN">0</b> / <span id="bTotal">0</span> 首</span>
+        <span class="hint" style="flex:1;min-width:100px">（會依「同時下載數」自動排隊）</span>
+        <button class="btn sm ghost" id="btnBAll">全選</button>
+        <button class="btn sm ghost" id="btnBNone">全不選</button>
+        <button class="btn primary" id="btnBDl">⬇ 下載所選</button>
+      </div>
     </div>
   </section>
 
@@ -526,11 +563,12 @@ $$('.tab').forEach(t => t.onclick = () => {
 });
 
 /* ---------- 下載 ---------- */
-async function startDownload(items) {
+async function startDownload(items, limit = MAX) {
   if (!items.length) return toast('請先選擇要下載的項目');
-  if (items.length > MAX) return toast('每次最多 10 首', 'err');
+  if (items.length > limit) return toast(`每次最多 ${limit} 首`, 'err');
   askNotify();
-  try { await api('/api/download', {items}); toast(`已加入 ${items.length} 個下載工作`, 'ok');
+  try { for (let i = 0; i < items.length; i += MAX) await api('/api/download', {items: items.slice(i, i + MAX)});
+        toast(`已加入 ${items.length} 個下載工作`, 'ok');
         $('#queue').scrollIntoView({behavior:'smooth', block:'start'}); return true; }
   catch(e) { toast(e.message, 'err'); return false; }
 }
@@ -585,6 +623,21 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-pv]'
 
 /* ---------- 搜尋 ---------- */
 let sq = '', sch = '', sstrict = false, spage = 1, selected = new Map();
+
+/* 頁碼列：◀ 1 2 3 … 8 ▶；more = 還能往後載入更多頁 */
+function renderPager(el, page, pages, more, go) {
+  if (pages <= 1 && !more) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  const set = pages <= 7 ? new Set(Array.from({length: pages}, (_, i) => i + 1))   // 7 頁以內全部列出
+    : new Set([1, pages, page - 2, page - 1, page, page + 1, page + 2].filter(p => p >= 1 && p <= pages));
+  const nums = [...set].sort((a, b) => a - b);
+  let html = `<button class="pgn" data-p="${page-1}" ${page<=1?'disabled':''}>◀ 上一頁</button>`;
+  nums.forEach((p, i) => { if (i && p - nums[i-1] > 1) html += '<span class="pgdots">…</span>';
+    html += `<button class="pgn ${p===page?'on':''}" data-p="${p}">${p}</button>`; });
+  if (more) html += `<button class="pgn" data-p="${pages+1}" title="載入更多結果">更多…</button>`;
+  html += `<button class="pgn" data-p="${page+1}" ${(page>=pages && !more)?'disabled':''}>下一頁 ▶</button>`;
+  el.innerHTML = html; el.classList.remove('hidden');
+  el.onclick = e => { const b = e.target.closest('[data-p]'); if (b && !b.disabled) go(+b.dataset.p); };
+}
 const chBadge = it => (it.channel_match || 0) >= 2 ? '<span class="chmatch">✓ 頻道相符</span>' : '';
 const searchUrl = (q, ch, page, n, strict) => `/api/search?q=${encodeURIComponent(q)}&channel=${encodeURIComponent(ch||'')}&page=${page}&n=${n}${strict?'&strict=1':''}`;
 async function doSearch(page) {
@@ -605,9 +658,9 @@ async function doSearch(page) {
           <div class="vact"><label class="check"><input type="checkbox" ${selected.has(it.id)?'checked':''}> 選取下載</label></div>
         </div></div>`).join('');
     r.items.forEach(it => { $(`.vcard[data-id="${CSS.escape(it.id)}"] input`).onchange = e => toggleSel(it, e.target); });
-    $('#pager').classList.remove('hidden');
-    $('#pgPrev').disabled = page <= 1; $('#pgNext').disabled = !r.has_next;
-    $('#pgInfo').textContent = `第 ${page} 頁`;
+    const known = r.pages_known || page;
+    renderPager($('#pager'), page, known, !!r.more && page >= known,   // 已載入的頁數都列出；最後一頁之後還有就顯示「更多…」
+      p => { doSearch(p); $('#tab-search').scrollIntoView({behavior:'smooth'}); });
   } catch(e) { $('#results').innerHTML = `<div class="empty" style="grid-column:1/-1;color:var(--red)">搜尋失敗：${esc(e.message)}</div>`; }
 }
 function toggleSel(it, cb) {
@@ -621,10 +674,97 @@ function updTray() {
 }
 $('#searchForm').onsubmit = e => { e.preventDefault(); sq = $('#q').value.trim(); sch = $('#qch').value.trim(); sstrict = $('#qstrict').checked;
   if (!sq && !sch) return toast('請輸入關鍵字或頻道名稱'); doSearch(1); };
-$('#pgPrev').onclick = () => { doSearch(spage - 1); $('#tab-search').scrollIntoView({behavior:'smooth'}); };
-$('#pgNext').onclick = () => { doSearch(spage + 1); $('#tab-search').scrollIntoView({behavior:'smooth'}); };
 $('#btnSelClear').onclick = () => { selected.clear(); $$('#results .vcard').forEach(c => { c.classList.remove('sel'); c.querySelector('input').checked = false; }); updTray(); };
 $('#btnSelDl').onclick = async () => { if (await startDownload([...selected.values()].map(x => ({url:x.url, title:x.title, thumb:x.thumb})))) $('#btnSelClear').onclick(); };
+
+/* ---------- 批次搜尋 ---------- */
+const BMAX = 50, BPAGE = 10, HEAD = new Set(['歌名','歌曲','曲名','名稱','關鍵字','song','title','name','keyword','頻道','歌手','作者','演唱','channel','artist','singer']);
+let brows = [], bpage = 1, bRunning = false;
+$('#segMode').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+  $$('#segMode button').forEach(x => x.classList.toggle('on', x === b));
+  $('#modeSingle').classList.toggle('hidden', b.dataset.m !== 'single'); $('#modeBatch').classList.toggle('hidden', b.dataset.m !== 'batch'); };
+function parseBatch() {
+  const out = [];
+  for (const line of $('#batchBox').value.split(/\r?\n/)) {
+    const cells = line.split(/\s*[,，、\t]\s*/).map(x => x.trim()).filter(Boolean);
+    if (!cells.length || cells.slice(0, 2).every(c => HEAD.has(c.toLowerCase()))) continue;
+    out.push({q: cells[0], ch: cells[1] || ''});
+  }
+  return out;
+}
+$('#batchBox').oninput = () => { const n = parseBatch().length;
+  $('#batchCount').textContent = `${n} / ${BMAX} 行` + (n > BMAX ? `（超過的 ${n-BMAX} 行不會搜尋）` : '');
+  $('#batchCount').style.color = n > BMAX ? 'var(--amber)' : ''; };
+$('#batchFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (f.size > 15 * 1024 * 1024) return toast('檔案太大（超過 15 MB）', 'err');
+  const data = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.readAsDataURL(f); });
+  try {
+    const r = await api('/api/parse-list', {name: f.name, data});
+    if (!r.songs.length) return toast('檔案裡沒有找到歌名', 'err');
+    $('#batchBox').value = r.songs.map(x => x.ch ? `${x.q}, ${x.ch}` : x.q).join('\n'); $('#batchBox').oninput();
+    toast(`已從「${f.name}」匯入 ${r.songs.length} 首` + (r.truncated ? `（檔案共 ${r.total} 首，只取前 50 首）` : '') + '，可先修改再搜尋', r.truncated ? '' : 'ok');
+  } catch(err) { toast(err.message, 'err'); }
+};
+$('#btnTemplate').onclick = () => {
+  const csv = '\ufeff歌名,頻道\n晴天,周杰倫\n小幸運,田馥甄\n夜曲,\n';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+  a.download = '批次搜尋範例.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('#btnBatch').onclick = async () => {
+  if (bRunning) return;
+  let list = parseBatch();
+  if (!list.length) return toast('請先輸入或匯入歌曲清單');
+  if (list.length > BMAX) { toast(`只搜尋前 ${BMAX} 首`); list = list.slice(0, BMAX); }
+  const strict = $('#batchStrict').checked;
+  brows = list.map(x => ({...x, items: [], pick: 0, on: false, st: 'wait'})); bpage = 1; bRunning = true;
+  $('#btnBatch').disabled = true; renderBatch();
+  let next = 0, done = 0;
+  const worker = async () => { while (next < brows.length) { const m = brows[next++]; m.st = 'loading'; renderBatch();
+    try { const r = await api(searchUrl(m.q, m.ch, 1, 5, strict)); m.items = r.items; m.on = r.items.length > 0; m.st = r.items.length ? 'ok' : 'none'; }
+    catch(e) { m.st = 'err'; m.err = e.message; }
+    done++; $('#batchProg').innerHTML = done < brows.length ? `<span class="spin"></span> 已搜尋 ${done} / ${brows.length} 首…` : `✅ 搜尋完成：找到 ${brows.filter(x => x.items.length).length} / ${brows.length} 首，請確認後下載`;
+    renderBatch(); } };
+  $('#batchProg').innerHTML = `<span class="spin"></span> 已搜尋 0 / ${brows.length} 首…`;
+  await Promise.all([worker(), worker(), worker(), worker()]);   // 同時搜尋 4 首
+  bRunning = false; $('#btnBatch').disabled = false;
+};
+function renderBatch() {
+  const pages = Math.max(1, Math.ceil(brows.length / BPAGE)); bpage = Math.min(bpage, pages);
+  const start = (bpage - 1) * BPAGE;
+  $('#batchList').innerHTML = brows.slice(start, start + BPAGE).map((m, k) => {
+    const i = start + k, it = m.items[m.pick];
+    const label = `${i+1}. 搜尋「${esc(m.q)}」` + (m.ch ? `＋頻道「${esc(m.ch)}」` : '');
+    if (!it) { const msg = {wait:'<span class="bstat wait">等待中…</span>', loading:'<span class="spin"></span> 搜尋中…',
+        none:'<span class="bstat err">找不到結果</span>', err:`<span class="bstat err">搜尋失敗：${esc(m.err||'')}</span>`}[m.st] || '';
+      return `<div class="match off"><div></div><div><b>${label}</b><div class="mt">${msg}</div></div></div>`; }
+    return `<div class="match ${m.on?'':'off'}" data-i="${i}">
+      ${thumbHtml(it)}
+      <div><label class="switch"><input type="checkbox" class="mon" ${m.on?'checked':''}> <span>${label}</span></label>
+        <div class="vtitle" style="margin-top:4px">${esc(it.title)}</div>
+        <div class="vmeta">${esc(it.channel)}${chBadge(it)}${it.duration ? '・' + fmtDur(it.duration) : ''}</div>
+        <details><summary class="hint" style="cursor:pointer">不是這首？改選其他結果（${m.items.length} 筆）</summary><div class="alt">
+          ${m.items.map((x, j) => `<label><input type="radio" name="b${i}" value="${j}" ${j===m.pick?'checked':''}>
+            <span>${esc(x.title)} <span class="hint">— ${esc(x.channel)} ${fmtDur(x.duration)}</span>${chBadge(x)}</span>
+            <button class="p" data-pv="${esc(x.id)}" data-title="${esc(x.title)}">▶ 預覽</button></label>`).join('')}
+        </div></details></div></div>`;
+  }).join('');
+  $$('#batchList .match[data-i]').forEach(el => {
+    const m = brows[+el.dataset.i];
+    el.querySelector('.mon').onchange = e => { m.on = e.target.checked; el.classList.toggle('off', !m.on); updBTray(); };
+    el.querySelectorAll('input[type=radio]').forEach(r => r.onchange = () => { m.pick = +r.value; renderBatch(); });
+  });
+  renderPager($('#bPager'), bpage, pages, false, p => { bpage = p; renderBatch(); $('#batchList').scrollIntoView({behavior:'smooth', block:'start'}); });
+  updBTray();
+}
+function updBTray() {
+  const ok = brows.filter(m => m.items[m.pick]);
+  $('#bSelN').textContent = ok.filter(m => m.on).length; $('#bTotal').textContent = ok.length;
+  $('#bTray').classList.toggle('show', ok.length > 0);
+}
+$('#btnBAll').onclick = () => { brows.forEach(m => m.on = !!m.items[m.pick]); renderBatch(); };
+$('#btnBNone').onclick = () => { brows.forEach(m => m.on = false); renderBatch(); };
+$('#btnBDl').onclick = () => startDownload(brows.filter(m => m.on && m.items[m.pick]).map(m => { const x = m.items[m.pick]; return {url:x.url, title:x.title, thumb:x.thumb}; }), BMAX);
 
 /* ---------- OCR ---------- */
 let imgData = null;

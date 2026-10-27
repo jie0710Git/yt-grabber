@@ -368,7 +368,7 @@ def search(q, page=1, n=PAGE, channel="", strict=False):
         cached = _search_cache.get(key, {"items": [], "end": False})
     if len(cached["items"]) < need and not cached["end"]:
         # 指定頻道時多抓一些結果，篩選後才夠排滿頁面
-        base = 50 if channel else 30
+        base = 50   # 第一次就抓 5 頁，頁碼可以直接跳到第 2～5 頁
         want = max(need * (3 if strict else 1), base) if page == 1 else need * (3 if strict else 1) + 20
         terms = q if (not channel or channel.lower() in q.lower()) else (q + " " + channel).strip()
         code, out, err = run_ytdlp(["--flat-playlist", "-J", "--no-warnings",
@@ -388,7 +388,121 @@ def search(q, page=1, n=PAGE, channel="", strict=False):
             _search_cache[key] = cached
     start = (page - 1) * n
     items = cached["items"][start:start + n]
-    return {"items": items, "page": page, "has_next": len(cached["items"]) > start + n}
+    total = len(cached["items"])
+    return {"items": items, "page": page, "has_next": total > start + n,
+            "pages_known": max(page, -(-total // n)), "more": not cached["end"]}
+
+
+# ---------------------------------------------------------------- 批次名單 ----
+MAX_BATCH_SEARCH = 50
+_HEADER_WORDS = {"歌名", "歌曲", "曲名", "名稱", "關鍵字", "song", "title", "name", "keyword",
+                 "頻道", "歌手", "作者", "演唱", "channel", "artist", "singer"}
+_SPLIT = re.compile(r"\s*[,，、\t]\s*")
+
+
+def _rows_to_songs(rows):
+    """每一列（list of cells）轉成 {q: 歌名, ch: 頻道}；單一格內用「,」「，」分隔歌名與頻道。"""
+    songs = []
+    for cells in rows:
+        cells = [str(c).strip() for c in cells if c is not None and str(c).strip()]
+        if not cells:
+            continue
+        if len(cells) == 1:
+            cells = [c for c in _SPLIT.split(cells[0]) if c]
+        if not cells:
+            continue
+        if all(c.lower() in _HEADER_WORDS for c in cells[:2]):
+            continue   # 標題列（歌名、頻道…）略過
+        songs.append({"q": cells[0], "ch": cells[1] if len(cells) > 1 else ""})
+    return songs
+
+
+def _decode_text(data):
+    """Excel 在繁中 Windows 存的 CSV 常是 Big5（cp950）；有 BOM 才當成 UTF-16。"""
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return data.decode("utf-16")
+    for enc in ("utf-8-sig", "cp950", "big5hkscs", "gb18030"):
+        try:
+            return data.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return data.decode("utf-8", "replace")
+
+
+def _xml_text(node, ns):
+    return "".join(t.text or "" for t in node.iter(ns + "t"))
+
+
+def _parse_docx(data):
+    import xml.etree.ElementTree as ET
+    W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        root = ET.fromstring(z.read("word/document.xml"))
+    rows = []
+    for el in root.find(W + "body"):           # 依文件順序讀取
+        if el.tag == W + "p":                  # 一般段落：每一段 = 一首歌
+            rows.append([_xml_text(el, W)])
+        elif el.tag == W + "tbl":              # 表格：每一列 = 一首歌，第一格歌名、第二格頻道
+            for tr in el.iter(W + "tr"):
+                rows.append([" ".join(_xml_text(p, W) for p in tc.iter(W + "p")).strip()
+                             for tc in tr.iter(W + "tc")])
+    return rows
+
+
+def _parse_xlsx(data):
+    import xml.etree.ElementTree as ET
+    S = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        names = z.namelist()
+        shared = []
+        if "xl/sharedStrings.xml" in names:
+            for si in ET.fromstring(z.read("xl/sharedStrings.xml")).iter(S + "si"):
+                shared.append(_xml_text(si, S))
+        sheets = sorted((n for n in names if re.match(r"xl/worksheets/sheet\d+\.xml$", n)),
+                        key=lambda n: int(re.findall(r"\d+", n)[-1]))
+        rows = []
+        for sheet in sheets:
+            for row in ET.fromstring(z.read(sheet)).iter(S + "row"):
+                cells = {}
+                for c in row.iter(S + "c"):
+                    col = re.match(r"[A-Z]+", c.get("r", "A")).group(0)
+                    t, v = c.get("t"), c.find(S + "v")
+                    if t == "s" and v is not None:
+                        val = shared[int(v.text)]
+                    elif t == "inlineStr":
+                        val = _xml_text(c, S)
+                    else:
+                        val = v.text if v is not None else ""
+                    cells[col] = val
+                order = sorted(cells, key=lambda k: (len(k), k))
+                rows.append([cells[k] for k in order])
+    return rows
+
+
+def parse_song_list(filename, data):
+    """解析使用者上傳的 Word / Excel / CSV / 文字檔，回傳最多 50 首 {q, ch}。"""
+    ext = os.path.splitext(filename.lower())[1]
+    if ext in (".xls", ".doc"):
+        raise RuntimeError("不支援舊版 %s 格式，請在 Office 中「另存新檔」為 %s 後再上傳"
+                           % (ext, ".xlsx" if ext == ".xls" else ".docx"))
+    try:
+        if ext == ".docx":
+            rows = _parse_docx(data)
+        elif ext in (".xlsx", ".xlsm"):
+            rows = _parse_xlsx(data)
+        elif ext in (".csv", ".tsv"):
+            import csv
+            text = _decode_text(data)
+            rows = list(csv.reader(io.StringIO(text), delimiter="\t" if ext == ".tsv" else ","))
+        elif ext in (".txt", ""):
+            rows = [[line] for line in _decode_text(data).splitlines()]
+        else:
+            raise RuntimeError("支援的檔案：Word (.docx)、Excel (.xlsx)、CSV、TXT")
+    except (zipfile.BadZipFile, KeyError, ValueError) as e:
+        raise RuntimeError("檔案無法讀取，可能已損壞或不是正確的格式（%s）" % e)
+    songs = _rows_to_songs(rows)
+    return {"songs": songs[:MAX_BATCH_SEARCH], "total": len(songs),
+            "truncated": len(songs) > MAX_BATCH_SEARCH}
 
 
 def _clean_err(text):
@@ -930,6 +1044,9 @@ class Handler(BaseHTTPRequestHandler):
                 ids = [add_task(i["url"].strip(), i.get("title", ""), i.get("thumb", ""),
                                 body.get("format")) for i in items]
                 return self._send(200, {"ids": ids})
+            if path == "/api/parse-list":
+                data = base64.b64decode(body.get("data", ""))
+                return self._send(200, parse_song_list(body.get("name", ""), data))
             if path == "/api/playlist":
                 url = (body.get("url") or "").strip()
                 if not YT_RE.match(url) or "list=" not in url:

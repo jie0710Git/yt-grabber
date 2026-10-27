@@ -7,6 +7,8 @@
   python ytg.py setup
   python ytg.py search "晴天" --channel "周杰倫" [--strict] [--page 2] [--n 10] [--json]
   python ytg.py download URL [URL ...] [--format mp3|mp4|mkv] [--out 資料夾] [--concurrency 3]
+  python ytg.py batch 歌單.xlsx|歌單.docx|歌單.csv|歌單.txt [--n 3] [--strict] [--json]
+  python ytg.py batch --lines "晴天, 周杰倫" "小幸運, 田馥甄" [--json]
   python ytg.py playlist URL [--json]
   python ytg.py ocr 圖片路徑 [--engine gemini|claude] [--json]
   python ytg.py settings [--set key=value ...]
@@ -101,6 +103,43 @@ def cmd_search(a):
                                                    _dur(it["duration"]) or "—", it["url"]))
     if r["has_next"]:
         print("（還有下一頁：加上 --page %d）" % (a.page + 1))
+
+
+def cmd_batch(a):
+    """批次搜尋：檔案（Word / Excel / CSV / TXT）或多行文字，每行「歌名, 頻道」，最多 50 首。"""
+    ensure_tools_sync(quiet=True)
+    if a.lines:
+        parsed = app.parse_song_list("list.txt", "\n".join(a.lines).encode("utf-8"))
+    elif a.file:
+        path = os.path.abspath(os.path.expanduser(a.file))
+        with open(path, "rb") as f:
+            parsed = app.parse_song_list(path, f.read())
+    else:
+        sys.exit("請提供檔案路徑，或用 --lines 直接給歌曲清單")
+    songs = parsed["songs"]
+    if not songs:
+        sys.exit("清單裡沒有找到歌名")
+    if parsed["truncated"]:
+        print("清單共 %d 首，只搜尋前 %d 首" % (parsed["total"], app.MAX_BATCH_SEARCH), file=sys.stderr)
+
+    def one(song):
+        try:
+            r = app.search(song["q"], 1, max(1, min(10, a.n)), song["ch"], a.strict)
+            return dict(song, items=r["items"], error="")
+        except RuntimeError as e:
+            return dict(song, items=[], error=str(e))
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(one, songs))
+    if out(results, a.json):
+        return
+    for i, r in enumerate(results, 1):
+        head = "%2d. %s%s" % (i, r["q"], "（頻道：%s）" % r["ch"] if r["ch"] else "")
+        if not r["items"]:
+            print(head + "\n    ❌ " + (r["error"] or "找不到結果"))
+            continue
+        top = r["items"][0]
+        badge = " ✓頻道相符" if top.get("channel_match", 0) >= 2 else ""
+        print("%s\n    → %s｜%s%s｜%s" % (head, top["title"], top["channel"], badge, top["url"]))
 
 
 def cmd_playlist(a):
@@ -221,6 +260,14 @@ def main():
     s.add_argument("--n", type=int, default=10, help="每頁筆數")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_search)
+
+    s = sub.add_parser("batch", help="批次搜尋多首歌（檔案或多行文字，最多 50 首）")
+    s.add_argument("file", nargs="?", help="Word (.docx)、Excel (.xlsx)、CSV 或 TXT")
+    s.add_argument("--lines", nargs="+", help="直接給清單，每項「歌名, 頻道」")
+    s.add_argument("--n", type=int, default=3, help="每首保留幾筆候選結果")
+    s.add_argument("--strict", action="store_true", help="只保留頻道相符的影片")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_batch)
 
     s = sub.add_parser("playlist", help="列出播放清單內容")
     s.add_argument("url")

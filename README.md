@@ -8,7 +8,8 @@
 |---|---|
 | 🔗 貼上網址 | 每行一個網址，一次最多 10 個，支援 youtube.com、youtu.be、Shorts、YouTube Music |
 | 📷 拍照辨識 | 拍照、上傳、拖曳或 Ctrl/⌘+V 貼上截圖 → 辨識出多首歌 → 可修改文字 → 每首自動搜尋前 5 筆 → 確認或改選 → 一次下載 |
-| 🔍 關鍵字搜尋 | 可另外填「頻道名稱或作者」，該頻道的影片會排在前面並標示 ✓ 頻道相符；也可勾選「只顯示這個頻道的影片」。每頁 10 筆，有上一頁／下一頁；點縮圖可直接觀看；勾選最多 10 首後下載 |
+| 🔍 關鍵字搜尋（單首） | 可另外填「頻道名稱或作者」，該頻道的影片會排在前面並標示 ✓ 頻道相符；也可勾選「只顯示這個頻道的影片」。每頁 10 筆，可直接點選第 1、2、3…頁；點縮圖可直接觀看；勾選最多 10 首後下載 |
+| 📋 關鍵字搜尋（批次） | 一次搜尋最多 50 首：直接貼上清單（一行一首，格式「歌名, 頻道」，「,」或「，」都可以），或匯入 Word（.docx）、Excel（.xlsx）、CSV、TXT。每首列出最佳結果和其他候選，可預覽、改選；結果每頁 10 首，可切換頁碼；確認後一次全部加入下載清單 |
 
 - 輸出格式：**MP3**（128–320 kbps）、**MP4**（優先 H.264，相容性最好）、**MKV**；畫質可選 360p 到 4K
 - 同時下載數可設定 1–10 首，其餘自動排隊；可以取消、重試、顯示檔案位置
@@ -85,6 +86,7 @@ Skill 背後是一個命令列工具，也可以自己在終端機使用：
 ```bash
 python .claude/skills/yt-grabber/scripts/ytg.py search "晴天" --channel "周杰倫"
 python .claude/skills/yt-grabber/scripts/ytg.py download <網址> --format mp3
+python .claude/skills/yt-grabber/scripts/ytg.py batch 歌單.xlsx
 python .claude/skills/yt-grabber/scripts/ytg.py ocr 歌單.jpg
 ```
 

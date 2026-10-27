@@ -38,6 +38,20 @@ description: 搜尋並下載 YouTube 音樂或影片（MP3 / MP4 / MKV），支�
    - 下載可能要幾分鐘，請給指令足夠的逾時時間（例如 10 分鐘）。進度會印在 stderr。
 4. **回報結果。** 列出每個檔案的完整路徑（JSON 的 `file`）。失敗的項目附上 `error`，例如「Sign in to confirm」通常是 yt-dlp 太舊，可以用 `yt-dlp -U` 更新：`YTGrabber_data/tools/yt-dlp -U`。
 
+## 批次搜尋（多首歌、Word / Excel 歌單）
+
+使用者給一份歌單時（貼上多行文字，或提供 .docx / .xlsx / .csv / .txt 檔），用 `batch` 一次搜尋，最多 50 首：
+
+```bash
+YTG batch 路徑/歌單.xlsx --json                       # Excel：A 欄歌名、B 欄頻道；或同一格「歌名, 頻道」
+YTG batch 路徑/歌單.docx --json                       # Word：每段一首，或表格每列一首
+YTG batch --lines "晴天, 周杰倫" "小幸運，田馥甄" --json
+```
+
+- 每行的格式是「歌名, 頻道」，「,」或「，」都可以，頻道可以省略。標題列（歌名、頻道）會自動略過。
+- 舊版 .xls / .doc 不支援，請使用者另存為 .xlsx / .docx。
+- 每首預設回傳 3 筆候選結果（`--n` 可調），`items[0]` 是建議的那一筆。請把清單整理給使用者確認：特別標出找不到結果的、以及第一筆不是頻道相符的項目。確認後再分批下載，每批 10 個網址。
+
 ## 照片歌單辨識
 
 使用者給一張歌單照片（印刷或手寫）時：
